@@ -92,3 +92,27 @@ export async function checkAndConsumeAnonReveal(
   );
   return { allowed: true };
 }
+
+// Signed-out visitors get a teaser instead of the real contact details: the
+// email's domain with the name part masked, and whether a LinkedIn profile
+// exists. Enough to show the data is real, useless to harvest.
+export function maskEmail(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const email = raw.trim().replace(/^mailto:/i, '');
+  const at = email.lastIndexOf('@');
+  if (at < 1 || at === email.length - 1) return null;
+  const domain = email.slice(at + 1).toLowerCase();
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) return null;
+  return `${email[0].toLowerCase()}•••@${domain}`;
+}
+
+export function hasLinkedInProfile(raw: unknown): boolean {
+  if (typeof raw !== 'string') return false;
+  try {
+    const u = new URL(raw.trim());
+    const host = u.hostname.toLowerCase();
+    return (u.protocol === 'https:' || u.protocol === 'http:') && (host === 'linkedin.com' || host.endsWith('.linkedin.com'));
+  } catch {
+    return false;
+  }
+}

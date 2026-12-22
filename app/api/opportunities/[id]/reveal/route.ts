@@ -7,6 +7,8 @@ import {
   checkAndConsumeAnonReveal,
   getClientIp,
   hashForQuota,
+  maskEmail,
+  hasLinkedInProfile,
   ANON_COOKIE_NAME,
 } from '@/lib/contact-reveal';
 
@@ -18,10 +20,11 @@ const ENTRY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 // entitled to it:
 //   - paid subscribers: always
 //   - signed-in, unpaid: never (403 upgrade_required), matching the paywall
-//   - anonymous: 3 free reveals per rolling 24h, counted against BOTH the
+//   - anonymous: 3 free *previews* per rolling 24h, counted against BOTH the
 //     ff_anon_id cookie (issued by GET /api/opportunities) and the caller's
-//     IP. A request with no cookie is refused instead of being handed a new
-//     quota, which is what previously let a script reveal every entry.
+//     IP. A preview is the email's domain with the name masked and whether a
+//     LinkedIn profile exists; the real values never leave the server for a
+//     signed-out caller. A request with no cookie is refused.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!ENTRY_ID_RE.test(id)) {
@@ -65,6 +68,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     console.info('[reveal] ok', { entryId: id, userId: userId ?? null, ipHash });
 
     const data = entryDoc.data();
+    if (!userId) {
+      return NextResponse.json({
+        partial: true,
+        email: maskEmail(data.email),
+        hasLinkedIn: hasLinkedInProfile(data.linkedinurl),
+      });
+    }
     return NextResponse.json({ email: data.email ?? null, linkedinurl: data.linkedinurl ?? null, url: data.url ?? null });
   } catch (error) {
     console.error('❌ Error revealing contact info:', error);
