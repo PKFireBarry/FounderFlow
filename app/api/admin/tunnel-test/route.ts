@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
+import { getVerifiedPrimaryEmail, isAdminEmail } from '@/lib/admin-auth';
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'barry0719@gmail.com';
 
 interface FounderData {
   name: string;
@@ -240,9 +240,9 @@ export async function POST(request: NextRequest) {
 
     // Check admin access
     const user = await currentUser();
-    const userEmail = user?.emailAddresses?.[0]?.emailAddress;
+    const userEmail = getVerifiedPrimaryEmail(user);
 
-    if (userEmail !== ADMIN_EMAIL) {
+    if (!isAdminEmail(userEmail)) {
       return NextResponse.json(
         { error: 'Forbidden - Admin access required' },
         { status: 403 }

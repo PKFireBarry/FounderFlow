@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
+import { getVerifiedPrimaryEmail, isAdminEmail } from '@/lib/admin-auth';
 import { db, collection, getDocs, query, limit as firestoreLimit, orderBy } from '@/lib/firebase/server';
 
 // Admin email - replace with your actual email
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'barry0719@gmail.com'; // Set in environment variables
 
 interface EntryItem {
   id: string;
@@ -29,9 +29,9 @@ async function checkAdminAccess() {
   }
 
   const user = await currentUser();
-  const userEmail = user?.emailAddresses?.[0]?.emailAddress;
+  const userEmail = getVerifiedPrimaryEmail(user);
 
-  if (userEmail !== ADMIN_EMAIL) {
+  if (!isAdminEmail(userEmail)) {
     console.log(`🚫 Unauthorized LinkedIn post generator access attempt by: ${userEmail}`);
     return { authorized: false, error: 'Forbidden - Admin access only', status: 403 };
   }

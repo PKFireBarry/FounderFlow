@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
+import { getVerifiedPrimaryEmail, isAdminEmail } from '@/lib/admin-auth';
 import { db, collection, getDocs, writeBatch, query, limit as firestoreLimit, orderBy } from '@/lib/firebase/server';
 
 // Admin email - replace with your actual email
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'barry0719@gmail.com'; // Set in environment variables
 
 export async function DELETE(req: NextRequest) {
   try {
@@ -15,10 +15,10 @@ export async function DELETE(req: NextRequest) {
 
     // Get current user to check email
     const user = await currentUser();
-    const userEmail = user?.emailAddresses?.[0]?.emailAddress;
+    const userEmail = getVerifiedPrimaryEmail(user);
 
     // Check if user is admin
-    if (userEmail !== ADMIN_EMAIL) {
+    if (!isAdminEmail(userEmail)) {
       console.log(`🚫 Unauthorized admin access attempt by: ${userEmail}`);
       return NextResponse.json({ error: 'Forbidden - Admin access only' }, { status: 403 });
     }
@@ -88,9 +88,9 @@ export async function GET(req: NextRequest) {
     }
 
     const user = await currentUser();
-    const userEmail = user?.emailAddresses?.[0]?.emailAddress;
+    const userEmail = getVerifiedPrimaryEmail(user);
 
-    if (userEmail !== ADMIN_EMAIL) {
+    if (!isAdminEmail(userEmail)) {
       return NextResponse.json({ error: 'Forbidden - Admin access only' }, { status: 403 });
     }
 
