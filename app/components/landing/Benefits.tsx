@@ -50,14 +50,18 @@ export default function Benefits() {
       >
         <video
           ref={videoRef}
-          src="/demo.mp4"
+          poster="/demo-poster.jpg"
           muted
           playsInline
           loop
           preload="metadata"
           className="w-full block"
           style={{ display: 'block' }}
-        />
+        >
+          {/* Smaller encode for phones and tablets: less to download and decode. */}
+          <source src="/demo-720.mp4" type="video/mp4" media="(max-width: 1023px)" />
+          <source src="/demo.mp4" type="video/mp4" />
+        </video>
       </div>
     </section>
   );

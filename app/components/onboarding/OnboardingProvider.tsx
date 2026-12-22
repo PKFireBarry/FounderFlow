@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useSubscription } from '../../hooks/useSubscription';
 import { useUser } from '@clerk/nextjs';
-import OnboardingTour from './OnboardingTour';
-import LegacyInviteBanner from './LegacyInviteBanner';
+
+// Both pull in framer-motion, so load them only when they are actually shown.
+const OnboardingTour = dynamic(() => import('./OnboardingTour'), { ssr: false });
+const LegacyInviteBanner = dynamic(() => import('./LegacyInviteBanner'), { ssr: false });
 
 const TOUR_ELIGIBLE_PATHS = ['/opportunities', '/dashboard', '/outreach', '/billing'];
 

@@ -38,9 +38,9 @@ export const metadata: Metadata = {
   creator: "Founder Flow",
   publisher: "Founder Flow",
   icons: {
-    icon: "/favicon.png",
-    shortcut: "/favicon.png",
-    apple: "/favicon.png",
+    icon: "/icon-64.png",
+    shortcut: "/icon-64.png",
+    apple: "/apple-icon-180.png",
   },
   robots: {
     index: true,

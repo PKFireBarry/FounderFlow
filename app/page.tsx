@@ -1,18 +1,20 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { SignInButton, useUser } from '@clerk/nextjs';
 import Navigation from './components/Navigation';
 import StructuredData from './components/StructuredData';
-import FounderDetailModal from './components/FounderDetailModal';
 import Footer from './components/Footer';
 import { clientDb } from '@/lib/firebase/client';
 import { collection, getDocs, query, orderBy, limit, getCountFromServer } from 'firebase/firestore';
-import { BackgroundRippleEffect } from '@/components/ui/background-ripple-effect';
 import Benefits from './components/landing/Benefits';
 import FAQ from './components/landing/FAQ';
 import { isValidActionableUrl } from '@/lib/url-validation';
+
+// Only needed once a visitor opens a founder card.
+const FounderDetailModal = dynamic(() => import('./components/FounderDetailModal'), { ssr: false });
 
 interface Founder {
   id: string;
@@ -44,8 +46,6 @@ export default function Home() {
   const [totalFounderCount, setTotalFounderCount] = useState<number>(0);
   const [companyCount, setCompanyCount] = useState<number>(0);
   const [displayCount, setDisplayCount] = useState<number>(0);
-  const [showBackground, setShowBackground] = useState(false);
-  const [isPageReady, setIsPageReady] = useState(false);
   const counterAnimated = useRef(false);
 
   // Animation state for hero stack
@@ -138,20 +138,6 @@ export default function Home() {
       requestAnimationFrame(animate);
     }
   }, [totalFounderCount]);
-
-  // Defer background rendering
-  useEffect(() => {
-    const id = setTimeout(() => setShowBackground(true), 2000);
-    return () => clearTimeout(id);
-  }, []);
-
-  // Page ready
-  useEffect(() => {
-    if (!isLoadingFounders && demoItems.length > 0) {
-      const id = setTimeout(() => setIsPageReady(true), 200);
-      return () => clearTimeout(id);
-    }
-  }, [isLoadingFounders, demoItems.length]);
 
   // Fetch latest founders + demo data
   useEffect(() => {
@@ -421,32 +407,11 @@ export default function Home() {
   return (
     <div className="min-h-screen relative overflow-hidden bg-[#0a0b12] dark">
       <StructuredData />
-      {/* Loading Overlay */}
-      {!isPageReady && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{
-            background: 'linear-gradient(180deg, #0c0d16, #090a11 40%, #070810)',
-          }}
-        >
-          <div className="flex flex-col items-center gap-6">
-            <div className="spinner-premium">
-              <div className="inner"></div>
-            </div>
-            <p className="font-display text-lg text-white">Loading Founder Flow...</p>
-          </div>
-        </div>
-      )}
-
-      {/* Background ripple - deferred */}
-      {showBackground && (
-        <div className="hidden lg:block absolute inset-0 z-0 opacity-60">
-          <BackgroundRippleEffect autoDimensions={true} cellSize={80} />
-        </div>
-      )}
+      {/* Background grid: static CSS, hidden on small screens */}
+      <div className="hero-grid hidden lg:block absolute inset-0 z-0 opacity-60" aria-hidden="true" />
 
       {/* Main content */}
-      <div className={`relative z-10 pointer-events-none transition-opacity duration-500 ${isPageReady ? 'opacity-100' : 'opacity-0'}`}>
+      <div className="relative z-10 pointer-events-none">
         <div className="pointer-events-auto">
           <Navigation />
         </div>
