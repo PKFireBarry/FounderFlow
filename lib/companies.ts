@@ -335,6 +335,9 @@ async function getAllEntriesMemoized(): Promise<EntryRecord[]> {
   return allEntriesInflight;
 }
 
+// Company data refreshes every 12 hours. It used to be hourly, which meant
+// crawlers walking the ~2,100 company pages kept triggering rebuilds that
+// reread the whole Firestore entry collection.
 const getCachedRecords = unstable_cache(
   async (): Promise<CompanyRecord[]> => {
     const entries = await getAllEntriesMemoized();
@@ -344,7 +347,7 @@ const getCachedRecords = unstable_cache(
     return records;
   },
   ['companies-records-v3'],
-  { revalidate: 3600, tags: ['companies'] }
+  { revalidate: 12 * 60 * 60, tags: ['companies'] }
 );
 
 // Cached per-slug rather than as one shared map: a map holding every
@@ -361,7 +364,7 @@ const getCachedEntriesForSlug = unstable_cache(
     return index.get(slug) ?? [];
   },
   ['company-entries-for-slug-v2'],
-  { revalidate: 3600, tags: ['companies'] }
+  { revalidate: 12 * 60 * 60, tags: ['companies'] }
 );
 
 export async function listCompanies(): Promise<CompanyRecord[]> {
