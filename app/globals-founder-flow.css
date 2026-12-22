@@ -69,16 +69,46 @@ html,
 body {
   min-height: 100vh !important;
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'Liberation Sans', sans-serif !important;
+  color: #ececf1 !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/*
+ * The page backdrop sits on its own fixed layer. `background-attachment: fixed`
+ * repainted the whole screen (noise filter included) on every scroll frame.
+ */
+html {
+  background: #090a11 !important;
+}
+
+body {
+  background: transparent !important;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"),
     radial-gradient(ellipse 900px 600px at 8% 5%, rgba(5, 32, 74, 0.25) 0%, transparent 60%),
     radial-gradient(ellipse 800px 500px at 92% 5%, rgba(180, 151, 214, 0.12) 0%, transparent 55%),
     radial-gradient(ellipse 1000px 600px at 50% 55%, rgba(180, 151, 214, 0.06) 0%, transparent 50%),
-    linear-gradient(180deg, #0c0d16, #090a11 40%, #070810) !important;
-  background-attachment: fixed !important;
-  color: #ececf1 !important;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+    linear-gradient(180deg, #0c0d16, #090a11 40%, #070810);
+}
+
+/* Homepage grid (80px cells), painted once instead of redrawn on a canvas. */
+.hero-grid {
+  pointer-events: none;
+  background-color: rgba(2, 2, 10, 0.5);
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 2px, transparent 2px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 2px, transparent 2px);
+  background-size: 80px 80px;
+  background-position: -1px -1px;
 }
 
 body {
@@ -1579,24 +1609,35 @@ select:disabled {
   border-radius: calc(var(--radius-lg) - 2px);
 }
 
-/* Green pulse dot for badges */
+/* Green pulse dot for badges. Animates transform and opacity only, so it never repaints. */
 @keyframes green-pulse {
 
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6);
+    transform: scale(1);
+    opacity: 1;
   }
 
   50% {
-    box-shadow: 0 0 0 6px rgba(74, 222, 128, 0);
+    transform: scale(2.5);
+    opacity: 0;
   }
 }
 
 .pulse-dot-green {
+  position: relative;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #4ade80;
+}
+
+.pulse-dot-green::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(74, 222, 128, 0.6);
   animation: green-pulse 2s ease-in-out infinite;
 }
 
