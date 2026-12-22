@@ -33,7 +33,12 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   if ('error' in r) return r.error;
   const snap = await loadOwned(r);
   if (!snap) return NextResponse.json({ exists: false, id: r.id, data: null });
-  return NextResponse.json({ exists: true, id: r.id, data: snap.data() });
+  let data = snap.data();
+  if (r.cfg.kind === 'keyed' && r.cfg.readFields) {
+    const allowed = r.cfg.readFields;
+    data = Object.fromEntries(Object.entries(data).filter(([k]) => allowed.includes(k)));
+  }
+  return NextResponse.json({ exists: true, id: r.id, data });
 }
 
 // PUT /api/me/:collection/:id  -> setDoc (keyed, per-user documents only)
