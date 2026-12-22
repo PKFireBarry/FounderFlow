@@ -112,6 +112,9 @@ export default function CompanyIndexFilter({ companies }: Props) {
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
           {filtered.map(company => (
             <Link
+              // No automatic prefetch: this list renders every company, and prefetching
+              // each one as it scrolls into view sent hundreds of requests per visit.
+              prefetch={false}
               key={company.slug}
               href={`/companies/${company.slug}`}
               className="group flex flex-col gap-2 p-3 rounded-xl transition-all"
