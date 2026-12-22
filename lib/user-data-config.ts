@@ -17,6 +17,8 @@ export type KeyedCollection = {
   // One document per user, whose id is the Clerk user id.
   kind: 'keyed';
   canWrite: boolean;
+  // If set, only these fields are returned to the browser.
+  readFields?: string[];
 };
 
 export const USER_COLLECTIONS: Record<string, OwnedCollection | KeyedCollection> = {
@@ -25,7 +27,8 @@ export const USER_COLLECTIONS: Record<string, OwnedCollection | KeyedCollection>
   dismissed_notifications: { kind: 'owned', ownerField: 'userId', filters: [], canAdd: true, canUpdate: false, canDelete: false },
   modal_dismissals: { kind: 'owned', ownerField: 'userId', filters: ['modalType'], canAdd: true, canUpdate: false, canDelete: false },
   notification_settings: { kind: 'keyed', canWrite: true },
-  user_subscriptions: { kind: 'keyed', canWrite: false },
+  // Stripe ids and admin-grant details stay on the server.
+  user_subscriptions: { kind: 'keyed', canWrite: false, readFields: ['plan', 'status', 'expiresAt', 'onboardingStatus'] },
 };
 
 export const MAX_BODY_BYTES = 200_000;
