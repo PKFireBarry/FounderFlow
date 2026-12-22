@@ -20,23 +20,47 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Invalid url" }, { status: 400 });
     }
 
-    if (!isLinkedInHost(normalized.hostname)) {
+    if (normalized.protocol === "http:") normalized.protocol = "https:";
+    if (normalized.protocol !== "https:" || !isLinkedInHost(normalized.hostname)) {
       // Only allow LinkedIn to avoid abuse; return null image gracefully
       return NextResponse.json({ image: null }, { status: 200 });
     }
 
-    // Attempt to fetch the page HTML and extract og:image
-    const res = await fetch(normalized.toString(), {
-      // Send a common User-Agent to avoid trivial bot blocking
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9",
-      },
-      // Cache server-side to reduce repeated requests
-      next: { revalidate: 60 * 60 },
-    });
+    // Fetch the page HTML and extract og:image. Redirects are followed by
+    // hand so a redirect can never take the server off linkedin.com.
+    const fetchLinkedIn = async (target: URL): Promise<Response | null> => {
+      let current = target;
+      for (let hop = 0; hop < 3; hop++) {
+        const r = await fetch(current.toString(), {
+          // Send a common User-Agent to avoid trivial bot blocking
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+          },
+          redirect: "manual",
+          signal: AbortSignal.timeout(8000),
+          // Cache server-side to reduce repeated requests
+          next: { revalidate: 60 * 60 },
+        });
+        if (r.status >= 300 && r.status < 400) {
+          const loc = r.headers.get("location");
+          if (!loc) return null;
+          const next = new URL(loc, current);
+          if (next.protocol !== "https:" || !isLinkedInHost(next.hostname)) return null;
+          current = next;
+          continue;
+        }
+        return r;
+      }
+      return null;
+    };
+
+    const res = await fetchLinkedIn(normalized);
+    if (!res) {
+      return NextResponse.json({ image: null }, { status: 200 });
+    }
 
     if (!res.ok) {
       return NextResponse.json({ image: null }, { status: 200 });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { db, doc, getDoc, collection, addDoc, serverTimestamp } from '@/lib/firebase/server';
+import { isPublicHttpUrl } from '@/lib/safe-url';
 
 interface FounderData {
   name?: string;
@@ -46,11 +47,17 @@ async function enrichPersonData(jobData: FounderData): Promise<FounderData> {
 
   // Helper function to scrape a URL with Jina.ai
   const scrapeUrl = async (url: string, maxChars: number): Promise<string | undefined> => {
+    // Only hand public http(s) URLs to the reader service.
+    if (!isPublicHttpUrl(url)) {
+      console.log('Skipping scrape of non-public URL');
+      return undefined;
+    }
     try {
       const response = await fetch(`https://r.jina.ai/${url}`, {
         headers: {
           'Accept': 'text/plain'
-        }
+        },
+        signal: AbortSignal.timeout(15_000),
       });
       if (response.ok) {
         const content = await response.text();
