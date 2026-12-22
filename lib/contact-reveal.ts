@@ -1,5 +1,6 @@
 import 'server-only';
-import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Timestamp, type DocumentReference } from 'firebase/firestore';
+import { createHash } from 'crypto';
 import { db } from './firebase/server';
 
 // Sentinel values swapped in for real email/linkedinurl fields before an
@@ -24,23 +25,32 @@ export async function isPaidUser(userId: string | null): Promise<boolean> {
   return expiresAt ? expiresAt > new Date() : false;
 }
 
-/**
- * Checks (and if allowed, consumes) one of an anonymous visitor's 3
- * free contact-info reveals per rolling 24h window. Re-revealing an
- * entry already unlocked this window is free (doesn't consume another
- * slot) — this mirrors the old client-only "already viewed" behavior.
- */
-export async function checkAndConsumeAnonReveal(
-  anonId: string,
-  entryId: string
-): Promise<{ allowed: boolean }> {
-  const ref = doc(db, 'anon_previews', anonId);
-  const snap = await getDoc(ref);
-  const now = Date.now();
+// Anonymous visitors share one quota per browser cookie AND one per IP
+// address. The cookie alone isn't enough: a script can simply not send it
+// (or send a fresh one) and get a brand-new quota on every request. The IP
+// bucket is what stops that; the cookie bucket keeps one browser on a
+// shared IP from using up everyone else's previews.
+export function getClientIp(headers: Headers): string | null {
+  // Vercel sets these at its edge and overwrites anything the client sent.
+  const vercel = headers.get('x-vercel-forwarded-for') ?? headers.get('x-real-ip');
+  if (vercel) return vercel.split(',')[0].trim() || null;
+  const xff = headers.get('x-forwarded-for');
+  if (xff) return xff.split(',')[0].trim() || null;
+  return null;
+}
 
+export function hashForQuota(value: string): string {
+  const salt = process.env.REVEAL_QUOTA_SALT ?? 'founderflow-reveal-quota';
+  return createHash('sha256').update(`${salt}:${value}`).digest('hex').slice(0, 32);
+}
+
+type QuotaState = { ref: DocumentReference; ids: string[]; windowStart: number };
+
+async function readQuota(key: string, now: number): Promise<QuotaState> {
+  const ref = doc(db, 'anon_previews', key);
+  const snap = await getDoc(ref);
   let ids: string[] = [];
   let windowStart = now;
-
   if (snap.exists()) {
     const data = snap.data();
     const existingWindowStart = data.windowStart?.toMillis?.() ?? 0;
@@ -49,16 +59,36 @@ export async function checkAndConsumeAnonReveal(
       windowStart = existingWindowStart;
     }
   }
+  return { ref, ids, windowStart };
+}
 
-  if (ids.includes(entryId)) {
+/**
+ * Checks (and if allowed, consumes) one of an anonymous visitor's 3 free
+ * contact-info reveals per rolling 24h window. Every key passed in (the
+ * browser cookie and the hashed IP) must have room; the reveal is then
+ * recorded against all of them. Re-revealing an entry already unlocked
+ * this window under every key is free.
+ */
+export async function checkAndConsumeAnonReveal(
+  keys: string[],
+  entryId: string
+): Promise<{ allowed: boolean }> {
+  if (keys.length === 0) return { allowed: false };
+  const now = Date.now();
+  const states = await Promise.all(keys.map((k) => readQuota(k, now)));
+
+  if (states.every((s) => s.ids.includes(entryId))) {
     return { allowed: true };
   }
-
-  if (ids.length >= ANON_REVEAL_LIMIT) {
+  if (states.some((s) => !s.ids.includes(entryId) && s.ids.length >= ANON_REVEAL_LIMIT)) {
     return { allowed: false };
   }
 
-  ids.push(entryId);
-  await setDoc(ref, { ids, windowStart: Timestamp.fromMillis(windowStart) });
+  await Promise.all(
+    states.map((s) => {
+      if (s.ids.includes(entryId)) return Promise.resolve();
+      return setDoc(s.ref, { ids: [...s.ids, entryId], windowStart: Timestamp.fromMillis(s.windowStart) });
+    })
+  );
   return { allowed: true };
 }

@@ -9,7 +9,6 @@ import { clientDb } from "../../lib/firebase/client";
 import Navigation from "../components/Navigation";
 import FounderDetailModal from "../components/FounderDetailModal";
 import ContactInfoGate from "../components/ContactInfoGate";
-import PaywallTestControls from "../components/PaywallTestControls";
 import Link from "next/link";
 import { isValidApplyUrl, isValidActionableUrl } from "../../lib/url-validation";
 import { extractRoleKeywords } from "@/lib/entry-helpers";
