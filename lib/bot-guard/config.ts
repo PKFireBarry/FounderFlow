@@ -58,13 +58,11 @@ export const BOT_GUARD = {
   // hashes, roughly one to three seconds in a phone browser.
   powDifficulty: 16,
 
-  // What to do with AI crawlers that identify themselves honestly
-  // (Meta, OpenAI, Anthropic, Perplexity and similar).
-  // 'limit': treat them like any visitor (they hit the human check once
-  //          they go fast, and can't pass it).
-  // 'block': refuse them with a 403 on every page.
-  // 'allow': let them through without limits.
-  aiCrawlerPolicy: 'limit' as 'limit' | 'block' | 'allow',
+  // AI search bots and user-triggered AI fetchers (listed below) are let in
+  // on public pages, still under the per-address limits, plus this budget
+  // per bot per hour. Past it they get a 429 with Retry-After, which these
+  // crawlers treat as "come back later".
+  aiSearchBotHourlyLimit: 600,
 
   // Upper bound on tracked visitors per server instance, so memory stays small.
   maxTrackedKeys: 50_000,
@@ -83,19 +81,36 @@ export const EXEMPT_PATHS = [
   '/api/stripe/webhooks',
 ];
 
-export const AI_CRAWLER_TOKENS = [
-  'meta-externalagent',
-  'meta-webindexer',
-  'gptbot',
-  'oai-searchbot',
-  'chatgpt-user',
-  'claudebot',
-  'claude-searchbot',
-  'perplexitybot',
-  'amazonbot',
-  'bytespider',
-  'ccbot',
-  'shapbot',
-  'exabot',
-  'exasearchbot',
+// Lower-case user-agent tokens, checked against each vendor's own crawler
+// documentation on 2026-12-22.
+//
+// AI training crawlers: refused with a 403 on every page, and told to stay
+// away in public/robots.txt.
+export const AI_TRAINING_CRAWLERS = [
+  'gptbot', // OpenAI, model training
+  'claudebot', // Anthropic, model training
+  'meta-externalagent', // Meta, AI model training
+  'amazonbot', // Amazon, may be used for AI model training
+  'ccbot', // Common Crawl, dataset widely used for model training
+  'bytespider', // ByteDance
+];
+
+// AI search bots and user-triggered fetchers: these are what get the site
+// cited and linked in AI answers, so they're allowed on public pages. They
+// get no special pass: the normal speed limits and the hourly budget above
+// still apply, and paid data stays behind sign-in for them like anyone.
+export const AI_SEARCH_BOTS = [
+  'oai-searchbot', // OpenAI, ChatGPT search
+  'chatgpt-user', // OpenAI, fetch for a user's question
+  'claude-searchbot', // Anthropic, search
+  'claude-user', // Anthropic, fetch for a user's question
+  'perplexitybot', // Perplexity, search index
+  'perplexity-user', // Perplexity, fetch for a user's question
+  'meta-webindexer', // Meta, Meta AI search
+  'meta-externalfetcher', // Meta, fetch for a user's request
+  'amzn-searchbot', // Amazon, Alexa search
+  'amzn-user', // Amazon, fetch for a user's question
+  'shapbot', // Parallel, search index
+  'shap-user', // Parallel, fetch for a user
+  'duckassistbot', // DuckDuckGo, AI answers
 ];

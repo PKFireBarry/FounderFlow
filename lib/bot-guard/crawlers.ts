@@ -1,5 +1,5 @@
 import { promises as dns } from 'node:dns';
-import { AI_CRAWLER_TOKENS } from './config';
+import { AI_SEARCH_BOTS, AI_TRAINING_CRAWLERS } from './config';
 
 // Search engines we let through without limits, but only after proving the
 // request really comes from them: a reverse DNS lookup of the IP must end in
@@ -25,7 +25,8 @@ const LINK_PREVIEW_TOKENS = ['facebookexternalhit', 'linkedinbot', 'twitterbot',
 export type CrawlerKind =
   | { kind: 'search-claim'; name: string; domains: string[]; rangesUrl?: string }
   | { kind: 'link-preview' }
-  | { kind: 'ai-crawler' }
+  | { kind: 'ai-training'; name: string }
+  | { kind: 'ai-search'; name: string }
   | { kind: 'none' };
 
 export function classifyUserAgent(userAgent: string): CrawlerKind {
@@ -36,7 +37,10 @@ export function classifyUserAgent(userAgent: string): CrawlerKind {
     }
   }
   if (LINK_PREVIEW_TOKENS.some(token => ua.includes(token))) return { kind: 'link-preview' };
-  if (AI_CRAWLER_TOKENS.some(token => ua.includes(token))) return { kind: 'ai-crawler' };
+  const training = AI_TRAINING_CRAWLERS.find(token => ua.includes(token));
+  if (training) return { kind: 'ai-training', name: training };
+  const search = AI_SEARCH_BOTS.find(token => ua.includes(token));
+  if (search) return { kind: 'ai-search', name: search };
   return { kind: 'none' };
 }
 

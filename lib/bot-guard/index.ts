@@ -11,6 +11,10 @@ const anonymousCounter = new SlidingWindowCounter(BOT_GUARD.anonymousPageLimits,
 const anonymousFetchCounter = new SlidingWindowCounter(BOT_GUARD.anonymousFetchLimits, BOT_GUARD.maxTrackedKeys);
 const subnetCounter = new SlidingWindowCounter(BOT_GUARD.subnetPageLimits, BOT_GUARD.maxTrackedKeys);
 const verifiedCounter = new SlidingWindowCounter(BOT_GUARD.verifiedPageLimits, BOT_GUARD.maxTrackedKeys);
+const aiSearchCounter = new SlidingWindowCounter(
+  [{ windowMs: 60 * 60_000, max: BOT_GUARD.aiSearchBotHourlyLimit }],
+  1_000,
+);
 const apiCounter = new SlidingWindowCounter(BOT_GUARD.apiLimits, BOT_GUARD.maxTrackedKeys);
 
 // Log each visitor's block at most once a minute so logs stay small.
@@ -127,14 +131,21 @@ async function runGuard(req: NextRequest, { signedInUserId }: GuardOptions): Pro
       logBlock('challenge', `fake-${crawler.name}`, ip, req);
       return challengeResponse(secret, ip, req);
     }
-  } else if (crawler.kind === 'ai-crawler') {
-    if (BOT_GUARD.aiCrawlerPolicy === 'allow') return null;
-    if (BOT_GUARD.aiCrawlerPolicy === 'block') {
-      logBlock('deny', 'ai-crawler', ip, req);
-      return new NextResponse('Automated crawling is not allowed on this site.', {
-        status: 403,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
-      });
+  } else if (crawler.kind === 'ai-training') {
+    // AI training crawlers get nothing. robots.txt is exempt above, so they
+    // can still read that they're not welcome.
+    logBlock('deny', `ai-training-${crawler.name}`, ip, req);
+    return new NextResponse('Crawling this site for AI training is not allowed. See /robots.txt.', {
+      status: 403,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  } else if (crawler.kind === 'ai-search') {
+    // Allowed, but on a budget per bot. Anyone can claim to be one of these,
+    // which is fine: the claim earns no extra access, and the per-address
+    // limits below still apply.
+    if (aiSearchCounter.hit(crawler.name, weight)) {
+      logBlock('deny', `ai-search-budget-${crawler.name}`, ip, req);
+      return tooManyRequests(3600, isApi);
     }
   }
 
