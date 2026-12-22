@@ -4,6 +4,7 @@ import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from './firebase/server';
 import { deriveCompanySlug, normalizeCompanyName, getDomainFromSlugEntry } from './company-slug';
 import { isNA, extractRoleKeywords } from './entry-helpers';
+import { pickNewestHiring } from './newest-companies';
 
 export interface EntryRecord {
   id: string;
@@ -376,3 +377,11 @@ export async function getCompanyBySlug(slug: string): Promise<CompanyDetail | nu
   return { company, entries, contacts };
 }
 
+// The newest non-stealth job posts, one per company, chosen by real date.
+// Firestore's own orderBy can't be used for this: `published` holds both
+// timestamps and strings, and it ranks every string above every timestamp.
+export const getNewestHiringEntries = unstable_cache(
+  async (): Promise<EntryRecord[]> => pickNewestHiring(await getAllEntriesMemoized(), 3),
+  ['newest-hiring-entries-v1'],
+  { revalidate: 900, tags: ['companies'] }
+);

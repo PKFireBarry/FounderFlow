@@ -161,70 +161,15 @@ export default function Home() {
       } catch { setDemoItems([...demoSeed]); }
     };
 
-    const CACHE_TTL = 15 * 60 * 1000; // 15 minutes
-
-    const getCache = (key: string) => {
-      try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return null;
-        const { data, ts } = JSON.parse(raw);
-        if (Date.now() - ts < CACHE_TTL) return data;
-      } catch { /* ignore */ }
-      return null;
-    };
-
-    const setCache = (key: string, data: any) => {
-      try { localStorage.setItem(key, JSON.stringify({ data, ts: Date.now() })); } catch { /* ignore */ }
-    };
-
+    // Chosen on the server (newest real dates, no stealth companies). Not cached
+    // in localStorage, so the cards can't keep showing an old answer.
     const fetchLatestFounders = async () => {
-      const CACHE_KEY = 'ff_cache_latest_founders';
-      const cached = getCache(CACHE_KEY);
-      if (cached) {
-        setLatestFounders(cached);
-        setIsLoadingFounders(false);
-        return;
-      }
-
+      localStorage.removeItem('ff_cache_latest_founders');
       try {
-        const q = query(collection(clientDb, 'entry'), orderBy('published', 'desc'), limit(3));
-        const snap = await getDocs(q);
-
-        if (snap.docs.length === 0) {
-          await getDocs(query(collection(clientDb, 'entry')));
-        }
-
-        const allFounders = snap.docs.map((d) => {
-          const data = d.data();
-          let publishedStr = '';
-          if (data.published) {
-            if (data.published.toDate && typeof data.published.toDate === 'function') {
-              try { publishedStr = data.published.toDate().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }); } catch { publishedStr = 'Unknown'; }
-            } else if (typeof data.published === 'string') { publishedStr = data.published; }
-            else { publishedStr = String(data.published); }
-          } else { publishedStr = 'Unknown'; }
-
-          return {
-            id: d.id, name: data.name || '', role: data.role || '', company_info: data.company_info || '', company: data.company || '',
-            published: publishedStr, linkedinurl: data.linkedinurl || '', email: data.email || '', company_url: data.company_url || '',
-            apply_url: data.apply_url || '', url: data.url || '', looking_for: data.looking_for || ''
-          };
-        });
-
-        const founders = allFounders
-          .filter((f) => typeof f.company === 'string' && f.company.trim() !== '' && typeof f.name === 'string' && f.name.trim() !== '')
-          .sort((a, b) => {
-            const aD = a.published && a.published !== 'Unknown' ? new Date(a.published) : new Date(0);
-            const bD = b.published && b.published !== 'Unknown' ? new Date(b.published) : new Date(0);
-            if (!isNaN(aD.getTime()) && !isNaN(bD.getTime()) && aD.getTime() !== bD.getTime()) return bD.getTime() - aD.getTime();
-            const aS = (a.linkedinurl && a.linkedinurl !== 'N/A' ? 1 : 0) + (a.email && a.email !== 'N/A' ? 1 : 0) + (a.company_url && a.company_url !== 'N/A' ? 1 : 0);
-            const bS = (b.linkedinurl && b.linkedinurl !== 'N/A' ? 1 : 0) + (b.email && b.email !== 'N/A' ? 1 : 0) + (b.company_url && b.company_url !== 'N/A' ? 1 : 0);
-            return bS - aS;
-          })
-          .slice(0, 3);
-
-        setLatestFounders(founders);
-        setCache(CACHE_KEY, founders);
+        const res = await fetch('/api/newest-hiring');
+        if (!res.ok) throw new Error(`newest-hiring failed: ${res.status}`);
+        const { entries } = await res.json();
+        setLatestFounders(entries);
       } catch (error) { console.error('Failed to fetch latest founders:', error); }
       finally { setIsLoadingFounders(false); }
     };
