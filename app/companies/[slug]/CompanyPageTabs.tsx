@@ -245,7 +245,7 @@ function RoleRow({ entry, isLast }: { entry: EntryRecord; isLast: boolean }) {
                   </a>
                 )}
                 {hasEmail && (
-                  <ContactInfoGate feature="Email" description="Upgrade to view email addresses.">
+                  <ContactInfoGate feature="Email" description="Upgrade to view email addresses." bypassGate={!entry.locked}>
                     <a
                       href={`mailto:${entry.email}`}
                       onClick={e => e.stopPropagation()}
@@ -264,7 +264,7 @@ function RoleRow({ entry, isLast }: { entry: EntryRecord; isLast: boolean }) {
                   </ContactInfoGate>
                 )}
                 {hasLinkedIn && (
-                  <ContactInfoGate feature="LinkedIn" description="Upgrade to view LinkedIn profiles.">
+                  <ContactInfoGate feature="LinkedIn" description="Upgrade to view LinkedIn profiles." bypassGate={!entry.locked}>
                     <a
                       href={entry.linkedinurl}
                       target="_blank"
@@ -377,6 +377,7 @@ function ContactsTab({
             <div className="flex items-center gap-1.5 flex-shrink-0">
               {hasEmail && (
                 <ContactInfoGate
+                  bypassGate={!contact.locked}
                   feature="Email Address"
                   description="Upgrade to see email addresses and generate personalized outreach."
                   fallback={
@@ -399,6 +400,7 @@ function ContactsTab({
               )}
               {hasLinkedIn && (
                 <ContactInfoGate
+                  bypassGate={!contact.locked}
                   feature="LinkedIn Profile"
                   description="Upgrade to see LinkedIn profiles and generate personalized outreach."
                   fallback={

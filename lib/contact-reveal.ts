@@ -1,7 +1,8 @@
 import 'server-only';
-import { db, doc, getDoc, setDoc, Timestamp, type DocumentReference } from '@/lib/firebase/server';
+import { db, doc, getDoc, setDoc, Timestamp, adminDb, type DocumentReference } from '@/lib/firebase/server';
 import { createHash } from 'crypto';
 import { chooseLinks, cleanEmail, asHttpUrl, canonicalizeUrl } from './entry-links';
+import { EMAIL_SENTINEL, LINKEDIN_SENTINEL, FREE_REVEAL_LIMIT, REVEAL_WINDOW_MS } from './contact-sentinels';
 
 // Sentinel values swapped in for real email/linkedinurl fields before an
 // entry is sent to a caller who isn't entitled to see them. They're
@@ -9,12 +10,11 @@ import { chooseLinks, cleanEmail, asHttpUrl, canonicalizeUrl } from './entry-lin
 // existing chooseLinks() resolution logic still detects "this entry has a
 // LinkedIn/email" and renders the paywall chip — it just never resolves to
 // the real contact info.
-export const EMAIL_SENTINEL = 'contact-locked@founderflow.space';
-export const LINKEDIN_SENTINEL = 'https://www.linkedin.com/company/founderflow-locked';
+export { EMAIL_SENTINEL, LINKEDIN_SENTINEL };
 
 export const ANON_COOKIE_NAME = 'ff_anon_id';
-const ANON_REVEAL_LIMIT = 3;
-const ANON_REVEAL_WINDOW_MS = 24 * 60 * 60 * 1000;
+const ANON_REVEAL_LIMIT = FREE_REVEAL_LIMIT;
+const ANON_REVEAL_WINDOW_MS = REVEAL_WINDOW_MS;
 
 export async function isPaidUser(userId: string | null): Promise<boolean> {
   if (!userId) return false;
@@ -26,6 +26,93 @@ export async function isPaidUser(userId: string | null): Promise<boolean> {
   if (data.status === 'active') return true;
   const expiresAt = data.expiresAt?.toDate?.() ?? null;
   return expiresAt ? expiresAt > new Date() : false;
+}
+
+// ---------------------------------------------------------------------------
+// Free signed-in accounts: 3 full reveals per rolling 24 hours, counted per
+// Clerk user on the server. Every contact a free account reveals stays
+// unlocked for that account permanently. Stored in user_reveals/{userId}:
+//   unlocked:    every entry id this account has ever revealed
+//   windowStart: when the current 24-hour window began
+//   windowIds:   entry ids revealed in the current window (max 3)
+// ---------------------------------------------------------------------------
+
+export type RevealQuota = { limit: number; remaining: number; resetsAt: number | null };
+
+export type ContactAccess = {
+  signedIn: boolean;
+  paid: boolean;
+  unlocked: Set<string>;
+  quota: RevealQuota | null; // only for free signed-in accounts
+};
+
+function quotaFrom(windowStart: number | null, windowIds: string[], now: number): RevealQuota {
+  const active = windowStart !== null && now - windowStart < REVEAL_WINDOW_MS;
+  const used = active ? windowIds.length : 0;
+  return {
+    limit: FREE_REVEAL_LIMIT,
+    remaining: Math.max(0, FREE_REVEAL_LIMIT - used),
+    resetsAt: active && windowStart !== null ? windowStart + REVEAL_WINDOW_MS : null,
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function readRevealDoc(data: Record<string, any> | undefined) {
+  const unlocked: string[] = Array.isArray(data?.unlocked) ? data!.unlocked : [];
+  const windowIds: string[] = Array.isArray(data?.windowIds) ? data!.windowIds : [];
+  const windowStart: number | null = data?.windowStart?.toMillis?.() ?? null;
+  return { unlocked, windowIds, windowStart };
+}
+
+/** Who may see which contacts. Paid (Pro or trial) sees everything. */
+export async function getContactAccess(userId: string | null): Promise<ContactAccess> {
+  if (!userId) return { signedIn: false, paid: false, unlocked: new Set(), quota: null };
+  if (await isPaidUser(userId)) return { signedIn: true, paid: true, unlocked: new Set(), quota: null };
+  const snap = await adminDb().collection('user_reveals').doc(userId).get();
+  const { unlocked, windowIds, windowStart } = readRevealDoc(snap.data());
+  return { signedIn: true, paid: false, unlocked: new Set(unlocked), quota: quotaFrom(windowStart, windowIds, Date.now()) };
+}
+
+export function canSeeContact(access: ContactAccess, entryIds: string | string[]): boolean {
+  if (access.paid) return true;
+  const ids = Array.isArray(entryIds) ? entryIds : [entryIds];
+  return ids.some((id) => access.unlocked.has(id));
+}
+
+/**
+ * Uses one of a free account's 3 daily reveals on an entry, in a transaction
+ * so parallel requests can't overspend. Re-revealing an already unlocked
+ * entry is free and never counts against the quota.
+ */
+export async function consumeUserReveal(
+  userId: string,
+  entryId: string
+): Promise<{ allowed: boolean; alreadyUnlocked: boolean; quota: RevealQuota }> {
+  const firestore = adminDb();
+  const ref = firestore.collection('user_reveals').doc(userId);
+  return firestore.runTransaction(async (tx) => {
+    const now = Date.now();
+    const snap = await tx.get(ref);
+    const { unlocked, windowIds, windowStart } = readRevealDoc(snap.data());
+    const current = quotaFrom(windowStart, windowIds, now);
+
+    if (unlocked.includes(entryId)) {
+      return { allowed: true, alreadyUnlocked: true, quota: current };
+    }
+    if (current.remaining <= 0) {
+      return { allowed: false, alreadyUnlocked: false, quota: current };
+    }
+
+    const windowActive = windowStart !== null && now - windowStart < REVEAL_WINDOW_MS;
+    const nextStart = windowActive ? windowStart! : now;
+    const nextIds = windowActive ? [...windowIds, entryId] : [entryId];
+    tx.set(ref, {
+      unlocked: [...unlocked, entryId],
+      windowStart: Timestamp.fromMillis(nextStart),
+      windowIds: nextIds,
+    });
+    return { allowed: true, alreadyUnlocked: false, quota: quotaFrom(nextStart, nextIds, now) };
+  });
 }
 
 // Anonymous visitors share one quota per browser cookie AND one per IP

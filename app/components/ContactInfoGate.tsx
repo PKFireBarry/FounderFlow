@@ -32,8 +32,14 @@ export default function ContactInfoGate({
     );
   }
 
-  // Free accounts see full contact details; paid plans unlock the AI tools.
-  if (isSignedIn || isPaid) {
+  if (isPaid) {
+    return <>{children}</>;
+  }
+
+  // bypassGate means the server already sent the real value for this item
+  // (a free account's revealed contact, or a signed-out teaser). The server
+  // decides what's visible; this only picks what to draw.
+  if (isSignedIn && bypassGate) {
     return <>{children}</>;
   }
 

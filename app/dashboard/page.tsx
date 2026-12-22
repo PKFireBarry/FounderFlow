@@ -11,6 +11,7 @@ import ProfileEditor from '../components/ProfileEditor';
 import ArchiveTab from '../components/ArchiveTab';
 import ConfirmationModal from '../components/ConfirmationModal';
 import ContactInfoGate from '../components/ContactInfoGate';
+import { isLockedContact } from '@/lib/contact-sentinels';
 import NotificationSettings from '../components/NotificationSettings';
 import { useSubscription } from '../hooks/useSubscription';
 import PaywallModal from '../components/PaywallModal';
@@ -730,6 +731,7 @@ export default function Dashboard() {
                         <div className="flex flex-wrap gap-1">
                           {job.linkedinurl && isValidActionableUrl(job.linkedinurl, { context: 'linkedin_url' }) && (
                             <ContactInfoGate
+                              bypassGate={!isLockedContact(job.linkedinurl, job.email)}
                               feature="LinkedIn Profiles"
                               description="Upgrade to access LinkedIn profiles and generate personalized outreach messages."
                               fallback={
@@ -758,6 +760,7 @@ export default function Dashboard() {
                             if (!info) return null;
                             return (
                               <ContactInfoGate
+                                bypassGate={!isLockedContact(job.linkedinurl, job.email)}
                                 feature="Email Addresses"
                                 description="Upgrade to access email addresses and generate personalized outreach messages."
                                 fallback={

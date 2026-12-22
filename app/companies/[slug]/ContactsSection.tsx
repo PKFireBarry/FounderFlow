@@ -43,6 +43,7 @@ export default function ContactsSection({ contacts, companyDisplayName, companyI
               <div className="flex items-center gap-2 flex-shrink-0">
                 {hasEmail && (
                   <ContactInfoGate
+                    bypassGate={!contact.locked}
                     feature="Email Address"
                     description="Upgrade to see email addresses and generate personalized outreach."
                     fallback={
@@ -61,6 +62,7 @@ export default function ContactsSection({ contacts, companyDisplayName, companyI
                 )}
                 {hasLinkedIn && (
                   <ContactInfoGate
+                    bypassGate={!contact.locked}
                     feature="LinkedIn Profile"
                     description="Upgrade to see LinkedIn profiles and generate personalized outreach."
                     fallback={

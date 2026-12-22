@@ -13,6 +13,7 @@ import { isValidApplyUrl, isValidActionableUrl } from "../../lib/url-validation"
 import { extractRoleKeywords } from "@/lib/entry-helpers";
 import { deriveCompanySlug } from "../../lib/company-slug";
 import { isNA, firstNonNA, cleanEmail, mailtoHref, asHttpUrl, prettyDomain, chooseLinks } from "../../lib/entry-links";
+import { isLockedContact } from "../../lib/contact-sentinels";
 import TagFilter from "./components/TagFilter";
 import ViewToggle, { type ViewMode } from "./components/ViewToggle";
 import EntryRow from "./components/EntryRow";
@@ -309,7 +310,7 @@ function EntryCard(props: EntryCardProps) {
                 bypassGate={anonFreePreview}
                 fallback={
                   <button
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => { if (!isSignedIn) e.stopPropagation(); }}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition-colors ${
                       !isSignedIn
                         ? 'border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 hover:bg-[var(--wisteria)]/20'
@@ -343,7 +344,7 @@ function EntryCard(props: EntryCardProps) {
                 bypassGate={anonFreePreview}
                 fallback={
                   <button
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => { if (!isSignedIn) e.stopPropagation(); }}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition-colors ${
                       !isSignedIn
                         ? 'border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 hover:bg-[var(--wisteria)]/20'
@@ -581,6 +582,10 @@ export default function EntryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
+  // Free accounts only: how many of today's 3 reveals are left. The server
+  // enforces the limit; this only drives the button text.
+  const [revealQuota, setRevealQuota] = useState<{ limit: number; remaining: number; resetsAt: number | null } | null>(null);
+  const [revealingId, setRevealingId] = useState<string | null>(null);
   const [selectedFounder, setSelectedFounder] = useState<any | null>(null);
   const [anonModalCount, setAnonModalCount] = useState(0);
   const [anonViewedIds, setAnonViewedIds] = useState<Set<string>>(new Set());
@@ -768,9 +773,10 @@ export default function EntryPage() {
         // browser. See app/api/opportunities/route.ts.
         const res = await fetch('/api/opportunities');
         if (!res.ok) throw new Error(`Failed to load (${res.status})`);
-        const { entries } = await res.json();
+        const { entries, revealQuota: quota } = await res.json();
         const rows = entries as EntryDoc[];
         setItems(rows);
+        setRevealQuota(quota ?? null);
         if (!isSignedIn) {
           try { localStorage.setItem(CACHE_KEY, JSON.stringify({ data: rows, ts: Date.now() })); } catch { /* ignore quota errors */ }
         }
@@ -783,16 +789,23 @@ export default function EntryPage() {
     run();
   }, [isSignedIn]);
 
-  // Asks the server to unlock one entry's contact info (anonymous visitors:
-  // consumes one of their 3 free previews/24h, enforced server-side, and only
-  // gets a masked teaser;
-  // paid users never need this since the bulk fetch already includes real
-  // values). No-ops for signed-in-but-unpaid users — they get zero previews.
+  // Asks the server to unlock one entry's contact info. Signed-out visitors
+  // use one of their 3 daily previews and only get a masked teaser. Free
+  // accounts use one of their 3 daily reveals and get the real details,
+  // which then stay unlocked on their account. Paid accounts never need
+  // this: the list already has everything. All limits are enforced server-side.
   const revealContact = useCallback(async (id: string) => {
+    setRevealingId(id);
     try {
       const res = await fetch(`/api/opportunities/${id}/reveal`, { method: 'POST' });
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (data?.quota) setRevealQuota(data.quota);
+      if (!res.ok) {
+        if (res.status === 403 && data?.error === 'quota_exceeded' && data?.quota) {
+          setToast({ message: "You've used today's 3 free reveals. Upgrade to Pro to see every contact." });
+        }
+        return;
+      }
       if (data.partial) {
         // Signed-out teaser: masked email domain and whether LinkedIn exists.
         // The real values never reach the browser.
@@ -807,7 +820,9 @@ export default function EntryPage() {
         const resolved = chooseLinks({ ...prev, email: data.email, linkedinurl: data.linkedinurl, url: data.url });
         return { ...prev, linkedinUrl: resolved.linkedinUrl, emailHref: resolved.emailHref };
       });
-    } catch { /* ignore — card stays locked */ }
+    } catch { /* ignore — card stays locked */ } finally {
+      setRevealingId(null);
+    }
   }, []);
 
   // Load user's saved jobs
@@ -1257,7 +1272,7 @@ export default function EntryPage() {
                           onSave={saveJob}
                           isSaved={savedJobIds.has(it.id)}
                           isSignedIn={!!isSignedIn}
-                          anonFreePreview={anonCanPreviewNew || anonHasViewed(it.id)}
+                          anonFreePreview={anonCanPreviewNew || anonHasViewed(it.id) || (!!isSignedIn && !isLockedContact(linkedinUrl, emailHref))}
                           onSaveState={saveOppsState}
                           dataTour={idx === 0 ? 'tour-entry-card' : undefined}
                           onCardClick={() => {
@@ -1465,7 +1480,14 @@ export default function EntryPage() {
             onClose={() => setSelectedFounder(null)}
             onSave={saveJob}
             isSaved={savedJobIds.has(selectedFounder.id)}
-            anonFreePreview={anonCanPreviewNew || anonHasViewed(selectedFounder.id)}
+            anonFreePreview={anonCanPreviewNew || anonHasViewed(selectedFounder.id) || (!!isSignedIn && !isLockedContact(selectedFounder.linkedinUrl, selectedFounder.emailHref))}
+            freeReveal={revealQuota && isLockedContact(selectedFounder.linkedinUrl, selectedFounder.emailHref) ? {
+              remaining: revealQuota.remaining,
+              limit: revealQuota.limit,
+              resetsAt: revealQuota.resetsAt,
+              busy: revealingId === selectedFounder.id,
+              onReveal: () => revealContact(selectedFounder.id),
+            } : null}
             onSaveState={saveOppsState}
           />
         )}

@@ -8,6 +8,9 @@ import CompanyActions from './CompanyActions';
 import CompanyPageTabs from './CompanyPageTabs';
 import BackButton from './BackButton';
 import { socialMetadata } from '@/lib/social-metadata';
+import { auth } from '@clerk/nextjs/server';
+import { getContactAccess, canSeeContact, redactContactInfo } from '@/lib/contact-reveal';
+import type { EntryRecord, ContactRecord } from '../../../lib/companies';
 
 // Rendered per request so every response carries that request's CSP nonce
 // (see middleware.ts). The data itself is still cached in lib/companies.ts.
@@ -36,7 +39,19 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   const result = await getCompanyBySlug(slug);
   if (!result) notFound();
 
-  const { company, entries, contacts } = result;
+  // Contact details are redacted here, on the server, before anything is
+  // handed to the client components: whatever reaches them ends up in the
+  // page's HTML for anyone to read. Paid accounts see everything, free
+  // accounts see the contacts they've revealed, and nobody else sees any.
+  const { userId } = await auth();
+  const access = await getContactAccess(userId ?? null);
+  const entries: EntryRecord[] = result.entries.map(e =>
+    canSeeContact(access, e.id) ? e : { ...(redactContactInfo(e) as EntryRecord), locked: true }
+  );
+  const contacts: ContactRecord[] = result.contacts.map(c =>
+    canSeeContact(access, c.entryIds) ? c : { ...(redactContactInfo(c) as ContactRecord), locked: true }
+  );
+  const { company } = result;
   const faviconUrl = company.domain
     ? `https://icons.duckduckgo.com/ip3/${company.domain}.ico`
     : null;
