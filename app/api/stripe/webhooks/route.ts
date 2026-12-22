@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { stripe } from '../../../../lib/stripe';
-import { clientDb } from '../../../../lib/firebase/client';
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { db, doc, setDoc, deleteDoc } from '@/lib/firebase/server';
 import { calculateSubscriptionPeriods } from '../../../../lib/stripe-utils';
 import Stripe from 'stripe';
 
@@ -86,7 +85,7 @@ export async function POST(req: NextRequest) {
           
           // Saving to Firestore
           
-          await setDoc(doc(clientDb, 'user_subscriptions', userId), docData);
+          await setDoc(doc(db, 'user_subscriptions', userId), docData);
           // Successfully saved subscription to Firestore
         } else {
           // No subscription in session
@@ -105,7 +104,7 @@ export async function POST(req: NextRequest) {
             // Calculate subscription periods
             const { start: currentPeriodStart, end: currentPeriodEnd } = calculateSubscriptionPeriods(subscription);
 
-            await setDoc(doc(clientDb, 'user_subscriptions', userId), {
+            await setDoc(doc(db, 'user_subscriptions', userId), {
               stripeCustomerId: subscription.customer,
               stripeSubscriptionId: subscription.id,
               status: subscription.status,
@@ -129,7 +128,7 @@ export async function POST(req: NextRequest) {
           const userId = customer.metadata?.clerk_user_id;
           
           if (userId) {
-            await deleteDoc(doc(clientDb, 'user_subscriptions', userId));
+            await deleteDoc(doc(db, 'user_subscriptions', userId));
           }
         }
         break;
@@ -149,7 +148,7 @@ export async function POST(req: NextRequest) {
               // Calculate subscription periods
               const { start: currentPeriodStart, end: currentPeriodEnd } = calculateSubscriptionPeriods(subscription);
 
-              await setDoc(doc(clientDb, 'user_subscriptions', userId), {
+              await setDoc(doc(db, 'user_subscriptions', userId), {
                 stripeCustomerId: subscription.customer,
                 stripeSubscriptionId: subscription.id,
                 status: subscription.status,

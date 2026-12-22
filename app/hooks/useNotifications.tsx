@@ -2,8 +2,7 @@
 
 import { useUser } from '@clerk/nextjs';
 import { useEffect, useState, useCallback } from 'react';
-import { collection, query, where, getDocs, doc, updateDoc, addDoc, serverTimestamp, setDoc, getDoc } from 'firebase/firestore';
-import { clientDb } from '../../lib/firebase/client';
+import { clientDb, collection, query, where, getDocs, doc, updateDoc, addDoc, serverTimestamp, setDoc, getDoc } from '@/lib/firebase/user-data';
 
 interface NotificationAction {
   id: string;

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { db } from '@/lib/firebase/server';
-import { doc, getDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db, doc, getDoc, collection, addDoc, serverTimestamp } from '@/lib/firebase/server';
 
 interface FounderData {
   name?: string;

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
-import { doc, setDoc } from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { db, doc, setDoc } from '@/lib/firebase/server';
 import crypto from 'crypto';
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'barry0719@gmail.com';

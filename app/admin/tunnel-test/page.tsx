@@ -3,8 +3,6 @@
 import { useAuth } from '@clerk/nextjs';
 import { useState, useRef, useEffect } from 'react';
 import Navigation from '../../components/Navigation';
-import { clientDb } from '@/lib/firebase/client';
-import { collection, query, orderBy, limit, getDocs, Timestamp } from 'firebase/firestore';
 
 // PDF.js will be loaded dynamically on client side only
 let pdfjsLib: typeof import('pdfjs-dist') | null = null;
@@ -175,21 +173,13 @@ export default function TunnelTestPage() {
     setLoadedSampleName(null);
 
     try {
-      // Query recent entries
-      const entriesRef = collection(clientDb, 'entry');
-      const q = query(
-        entriesRef,
-        orderBy('published', 'desc'),
-        limit(100)  // Get recent entries, filter client-side for completeness
-      );
-
-      const querySnapshot = await getDocs(q);
-      const entries: any[] = [];
-
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        entries.push({ id: doc.id, ...data });
-      });
+      // Recent entries via the admin-only API (the browser can no longer
+      // read Firestore directly).
+      const res = await fetch('/api/admin/data-management');
+      if (!res.ok) throw new Error(`Failed to load entries (${res.status})`);
+      const json = await res.json();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const entries: any[] = (json.entries ?? []).slice(0, 100);
 
       // Filter for entries with complete data
       const completeEntries = entries.filter((entry) => {

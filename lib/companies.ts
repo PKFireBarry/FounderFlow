@@ -1,7 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
-import { db } from './firebase/server';
+import { db, collection, getDocs, query, orderBy } from '@/lib/firebase/server';
 import { deriveCompanySlug, normalizeCompanyName, getDomainFromSlugEntry } from './company-slug';
 import { isNA, extractRoleKeywords } from './entry-helpers';
 

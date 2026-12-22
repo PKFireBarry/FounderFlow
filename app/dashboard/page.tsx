@@ -2,9 +2,8 @@
 
 import { useUser } from '@clerk/nextjs';
 import { useEffect, useState, useCallback } from 'react';
-import { collection, query, where, getDocs, Timestamp, deleteDoc, doc } from 'firebase/firestore';
+import { clientDb, collection, query, where, getDocs, Timestamp, deleteDoc, doc } from '@/lib/firebase/user-data';
 import Link from 'next/link';
-import { clientDb } from '../../lib/firebase/client';
 import Navigation from '../components/Navigation';
 import { useToast } from '../hooks/useToast';
 import IntegratedOutreachModal from '../components/IntegratedOutreachModal';

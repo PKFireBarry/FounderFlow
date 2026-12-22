@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
-import { doc, setDoc } from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { db, doc, setDoc } from '@/lib/firebase/server';
 import { findOrCreateStripeCustomer } from '../../../../lib/stripe-utils';
 
 // Admin email - replace with your actual email

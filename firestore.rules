@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// FounderFlow: the browser never talks to Firestore directly. All reads and
+// writes go through the Next.js API routes, which use the Firebase Admin SDK
+// (lib/firebase/server.ts). The Admin SDK is not subject to these rules, so
+// denying everything here blocks the public web config without affecting
+// the app.
+//
+// Publish these rules only AFTER the firebase-admin version of the app is
+// deployed and working, or the live site will lose database access.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

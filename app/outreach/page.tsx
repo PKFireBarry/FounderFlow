@@ -2,8 +2,7 @@
 
 import { useUser } from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
-import { collection, query, where, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { clientDb } from '../../lib/firebase/client';
+import { clientDb, collection, query, where, getDocs, doc, updateDoc, deleteDoc } from '@/lib/firebase/user-data';
 import Navigation from '../components/Navigation';
 import OutreachHistoryModal from '../components/OutreachHistoryModal';
 import { useToast } from '../hooks/useToast';

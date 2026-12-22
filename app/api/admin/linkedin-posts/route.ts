@@ -1,13 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
-import { 
-  collection, 
-  getDocs, 
-  query, 
-  limit as firestoreLimit,
-  orderBy 
-} from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { db, collection, getDocs, query, limit as firestoreLimit, orderBy } from '@/lib/firebase/server';
 
 // Admin email - replace with your actual email
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'barry0719@gmail.com'; // Set in environment variables

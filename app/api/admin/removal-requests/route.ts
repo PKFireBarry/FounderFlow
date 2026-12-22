@@ -1,17 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
-import {
-  collection,
-  getDocs,
-  getDoc,
-  doc,
-  deleteDoc,
-  updateDoc,
-  query,
-  orderBy,
-  Timestamp,
-} from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { db, collection, getDocs, getDoc, doc, deleteDoc, updateDoc, query, orderBy, Timestamp } from '@/lib/firebase/server';
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'barry0719@gmail.com';
 

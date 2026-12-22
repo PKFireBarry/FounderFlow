@@ -2,8 +2,7 @@
 
 import { useUser } from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
-import { collection, query, where, getDocs, deleteDoc, doc } from 'firebase/firestore';
-import { clientDb } from '../../lib/firebase/client';
+import { clientDb, collection, query, where, getDocs, deleteDoc, doc } from '@/lib/firebase/user-data';
 import ConfirmationModal from './ConfirmationModal';
 
 interface OutreachRecord {

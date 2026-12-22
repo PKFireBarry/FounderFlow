@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { db, doc, getDoc, setDoc, updateDoc } from '@/lib/firebase/server';
 
 export async function POST(req: NextRequest) {
     try {

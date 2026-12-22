@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// FounderFlow does not use Firebase Storage from the browser. Deny all
+// client access; the Admin SDK is not affected by these rules.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

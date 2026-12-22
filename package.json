@@ -19,6 +19,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "firebase": "^12.1.0",
+    "firebase-admin": "^13.10.0",
     "framer-motion": "^12.23.26",
     "lucide-react": "^0.560.0",
     "motion": "^12.23.26",

@@ -1,7 +1,7 @@
 import 'server-only';
-import { doc, getDoc, setDoc, Timestamp, type DocumentReference } from 'firebase/firestore';
+import { db, doc, getDoc, setDoc, Timestamp, type DocumentReference } from '@/lib/firebase/server';
 import { createHash } from 'crypto';
-import { db } from './firebase/server';
+import { chooseLinks, cleanEmail, asHttpUrl, canonicalizeUrl } from './entry-links';
 
 // Sentinel values swapped in for real email/linkedinurl fields before an
 // entry is sent to a caller who isn't entitled to see them. They're
@@ -91,4 +91,43 @@ export async function checkAndConsumeAnonReveal(
     })
   );
   return { allowed: true };
+}
+
+// The raw alias fields chooseLinks() reads when resolving an entry's
+// LinkedIn URL / email. Whichever of these actually produced the resolved
+// value gets redacted for a caller who isn't entitled to see it.
+const LINKEDIN_SOURCE_KEYS = [
+  'linkedinurl', 'linkedin_url', 'linkedin', 'li',
+  'company_url', 'companyUrl', 'website', 'site', 'homepage', 'url_website',
+  'url', 'roles_url', 'careers', 'jobs_url', 'open_roles_url',
+  'apply_url',
+];
+const EMAIL_SOURCE_KEYS = ['email', 'url'];
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function redactContactInfo(raw: Record<string, any>): Record<string, any> {
+  const resolved = chooseLinks(raw);
+  const sanitized = { ...raw };
+
+  const resolvedLinkedInCanon = resolved.linkedinUrl ? canonicalizeUrl(resolved.linkedinUrl) : null;
+  if (resolvedLinkedInCanon) {
+    for (const key of LINKEDIN_SOURCE_KEYS) {
+      const val = asHttpUrl(sanitized[key]);
+      if (val && canonicalizeUrl(val) === resolvedLinkedInCanon) {
+        sanitized[key] = LINKEDIN_SENTINEL;
+      }
+    }
+  }
+
+  const resolvedEmail = resolved.emailHref ? resolved.emailHref.replace(/^mailto:/, '').toLowerCase() : null;
+  if (resolvedEmail) {
+    for (const key of EMAIL_SOURCE_KEYS) {
+      const val = cleanEmail(sanitized[key]);
+      if (val && val.toLowerCase() === resolvedEmail) {
+        sanitized[key] = EMAIL_SENTINEL;
+      }
+    }
+  }
+
+  return sanitized;
 }

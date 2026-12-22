@@ -1,14 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import {
-  collection,
-  addDoc,
-  getDocs,
-  query,
-  where,
-  serverTimestamp,
-} from 'firebase/firestore';
-import { db } from '../../../../../lib/firebase/server';
+import { db, collection, addDoc, getDocs, query, where, serverTimestamp } from '@/lib/firebase/server';
 import { getCompanyBySlug } from '../../../../../lib/companies';
 
 export async function POST(

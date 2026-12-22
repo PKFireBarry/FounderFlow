@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { collection, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { clientDb } from '../../../lib/firebase/client';
+import { db, collection, doc, getDoc, setDoc, updateDoc } from '@/lib/firebase/server';
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,7 +10,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userDocRef = doc(clientDb, 'user_profiles', userId);
+    const userDocRef = doc(db, 'user_profiles', userId);
     const userDoc = await getDoc(userDocRef);
 
     if (userDoc.exists()) {
@@ -46,7 +45,7 @@ export async function POST(request: NextRequest) {
     }
 
     const profileData = await request.json();
-    const userDocRef = doc(clientDb, 'user_profiles', userId);
+    const userDocRef = doc(db, 'user_profiles', userId);
 
     // Add timestamp
     const updatedProfile = {

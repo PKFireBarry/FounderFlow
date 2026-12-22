@@ -3,8 +3,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useUser } from '@clerk/nextjs';
 import { useNotifications } from '../hooks/useNotifications';
-import { collection, addDoc, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
-import { clientDb } from '../../lib/firebase/client';
+import { clientDb, collection, addDoc, query, where, getDocs, serverTimestamp } from '@/lib/firebase/user-data';
 import NewNotificationsModal from './NewNotificationsModal';
 
 interface NotificationContextType {

@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { stripe } from '../../../../lib/stripe';
 import { findOrCreateStripeCustomer } from '../../../../lib/stripe-utils';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { db, doc, updateDoc } from '@/lib/firebase/server';
 
 export async function POST(req: NextRequest) {
   try {

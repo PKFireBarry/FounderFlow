@@ -2,10 +2,9 @@
 
 import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
-import { collection, getDocs, query, addDoc, doc, deleteDoc, where } from "firebase/firestore";
+import { clientDb, collection, getDocs, query, addDoc, doc, deleteDoc, where } from '@/lib/firebase/user-data';
 import { useUser, SignInButton } from '@clerk/nextjs';
 import { usePostHog } from 'posthog-js/react';
-import { clientDb } from "../../lib/firebase/client";
 import Navigation from "../components/Navigation";
 import FounderDetailModal from "../components/FounderDetailModal";
 import ContactInfoGate from "../components/ContactInfoGate";

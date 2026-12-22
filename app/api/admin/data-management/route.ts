@@ -1,17 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
-import {
-  collection,
-  getDocs,
-  getDoc,
-  doc,
-  deleteDoc,
-  setDoc,
-  Timestamp,
-  query,
-  orderBy
-} from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { db, collection, getDocs, getDoc, doc, deleteDoc, setDoc, Timestamp, query, orderBy } from '@/lib/firebase/server';
 import { deriveCompanySlug } from '../../../../lib/company-slug';
 import { submitUrlsToIndexNow } from '../../../../lib/indexnow';
 
