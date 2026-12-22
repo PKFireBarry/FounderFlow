@@ -1,4 +1,6 @@
+import { NextResponse } from 'next/server';
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
+import { buildCsp, generateNonce } from '@/lib/csp';
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
@@ -7,10 +9,28 @@ const isProtectedRoute = createRouteMatcher([
   '/outreach(.*)',
 ]);
 
+const isApiRoute = createRouteMatcher(['/api(.*)', '/trpc(.*)']);
+
 export default clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {
     await auth.protect();
   }
+
+  // JSON API responses get a fixed policy from next.config.ts instead.
+  if (isApiRoute(req)) return;
+
+  const nonce = generateNonce();
+  const csp = buildCsp(nonce);
+
+  // Next.js reads the nonce from the request's CSP header and adds it to the
+  // scripts it renders; ClerkProvider reads x-nonce.
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+
+  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  res.headers.set('Content-Security-Policy', csp);
+  return res;
 });
 
 export const config = {

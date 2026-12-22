@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import Link from 'next/link';
-import { getCompanyBySlug, listCompanies, getRelatedCompanies, listRoleHubs, roleToSlug, buildCompanyDescription } from '../../../lib/companies';
+import { getCompanyBySlug, getRelatedCompanies, listRoleHubs, roleToSlug, buildCompanyDescription } from '../../../lib/companies';
 import Navigation from '../../components/Navigation';
 import Footer from '../../components/Footer';
 import CompanyActions from './CompanyActions';
@@ -9,12 +9,9 @@ import CompanyPageTabs from './CompanyPageTabs';
 import BackButton from './BackButton';
 import { socialMetadata } from '@/lib/social-metadata';
 
-export const dynamicParams = true;
-
-export async function generateStaticParams() {
-  const companies = await listCompanies();
-  return companies.slice(0, 500).map(c => ({ slug: c.slug }));
-}
+// Rendered per request so every response carries that request's CSP nonce
+// (see middleware.ts). The data itself is still cached in lib/companies.ts.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
