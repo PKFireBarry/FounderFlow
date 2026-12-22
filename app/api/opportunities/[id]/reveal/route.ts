@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { db, doc, getDoc } from '@/lib/firebase/server';
 import {
-  isPaidUser,
   checkAndConsumeAnonReveal,
   getClientIp,
   hashForQuota,
@@ -17,8 +16,8 @@ const ENTRY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 // Reveals the real email/linkedinurl for a single entry, if the caller is
 // entitled to it:
-//   - paid subscribers: always
-//   - signed-in, unpaid: never (403 upgrade_required), matching the paywall
+//   - any signed-in account: always (free accounts see the full directory;
+//     paid plans unlock the AI tools)
 //   - anonymous: 3 free *previews* per rolling 24h, counted against BOTH the
 //     ff_anon_id cookie (issued by GET /api/opportunities) and the caller's
 //     IP. A preview is the email's domain with the name masked and whether a
@@ -35,12 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const ip = getClientIp(req.headers);
     const ipHash = ip ? hashForQuota(ip) : null;
 
-    if (userId) {
-      const paid = await isPaidUser(userId);
-      if (!paid) {
-        return NextResponse.json({ error: 'upgrade_required' }, { status: 403 });
-      }
-    } else {
+    if (!userId) {
       const anonId = req.cookies.get(ANON_COOKIE_NAME)?.value;
       if (!anonId || !ipHash) {
         console.warn('[reveal] refused anonymous reveal without cookie or IP', { entryId: id, ipHash });

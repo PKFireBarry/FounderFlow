@@ -21,6 +21,9 @@ export async function isPaidUser(userId: string | null): Promise<boolean> {
   const subDoc = await getDoc(doc(db, 'user_subscriptions', userId));
   if (!subDoc.exists()) return false;
   const data = subDoc.data();
+  // Same rule as the browser's useSubscription: an active Stripe subscription,
+  // or any plan or trial whose expiry is still in the future.
+  if (data.status === 'active') return true;
   const expiresAt = data.expiresAt?.toDate?.() ?? null;
   return expiresAt ? expiresAt > new Date() : false;
 }

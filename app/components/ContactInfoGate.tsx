@@ -32,7 +32,8 @@ export default function ContactInfoGate({
     );
   }
 
-  if (isPaid) {
+  // Free accounts see full contact details; paid plans unlock the AI tools.
+  if (isSignedIn || isPaid) {
     return <>{children}</>;
   }
 

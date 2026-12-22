@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { db, collection, getDocs, query, orderBy } from '@/lib/firebase/server';
 import { randomUUID } from 'crypto';
-import { isPaidUser, ANON_COOKIE_NAME, redactContactInfo } from '@/lib/contact-reveal';
+import { ANON_COOKIE_NAME, redactContactInfo } from '@/lib/contact-reveal';
 
 export async function GET(req: NextRequest) {
   try {
     const { userId } = await auth();
-    const paid = await isPaidUser(userId);
+    // Any signed-in account sees full contacts; only signed-out visitors get
+    // the redacted list. (Paid plans unlock the AI tools, not the directory.)
+    const canSeeContacts = !!userId;
 
     const entryQuery = query(collection(db, 'entry'), orderBy('published', 'desc'));
     const snap = await getDocs(entryQuery);
@@ -17,7 +19,7 @@ export async function GET(req: NextRequest) {
       const updatedMs = d.updateTime ? d.updateTime.toMillis() : undefined;
 
       const raw = { id: d.id, __createdAtMillis: createdMs, __updatedAtMillis: updatedMs, ...d.data() };
-      return paid ? raw : redactContactInfo(raw);
+      return canSeeContacts ? raw : redactContactInfo(raw);
     });
 
     const res = NextResponse.json({ entries });
