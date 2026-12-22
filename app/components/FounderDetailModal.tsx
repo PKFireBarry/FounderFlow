@@ -24,6 +24,9 @@ interface FounderData {
   published: string;
   isStale?: boolean;
   restCount?: number;
+  // Signed-out teaser from the reveal endpoint: masked email and whether a
+  // LinkedIn profile exists. Never the real values.
+  contactPreview?: { email: string | null; hasLinkedIn: boolean } | null;
 }
 
 interface FounderDetailModalProps {
@@ -284,6 +287,19 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                         </SignInButton>
                       ) : undefined}
                     >
+                      {!isSignedIn ? (
+                        <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
+                          <div className="flex items-center gap-3 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-2.5 cursor-pointer hover:bg-[var(--wisteria)]/20 transition-colors">
+                            <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-blue-500 flex-shrink-0"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z" /></svg>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-medium">LinkedIn Profile</div>
+                              <div className="text-[10px]" style={{ color: 'rgba(180,151,214,0.85)' }}>
+                                {!founderData.contactPreview ? 'Loading preview…' : founderData.contactPreview.hasLinkedIn ? 'Profile on file · Sign up free to open it' : 'No profile on file'}
+                              </div>
+                            </div>
+                          </div>
+                        </SignInButton>
+                      ) : (
                       <a
                         href={founderData.linkedinUrl}
                         target="_blank"
@@ -299,6 +315,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                         </div>
                         <svg className="w-3.5 h-3.5 text-neutral-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
                       </a>
+                      )}
                     </ContactInfoGate>
                   )
                 )}
@@ -334,6 +351,19 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                         </SignInButton>
                       ) : undefined}
                     >
+                      {!isSignedIn ? (
+                        <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
+                          <div className="flex items-center gap-3 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-2.5 cursor-pointer hover:bg-[var(--wisteria)]/20 transition-colors">
+                            <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-green-500 flex-shrink-0"><path d="M2 6.75A2.75 2.75 0 0 1 4.75 4h14.5A2.75 2.75 0 0 1 22 6.75v10.5A2.75 2.75 0 0 1 19.25 20H4.75A2.75 2.75 0 0 1 2 17.25V6.75Z" /><path d="m4 6 8 6 8-6" opacity=".35" /></svg>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-medium">Email Address</div>
+                              <div className="text-[10px] truncate" style={{ color: 'rgba(180,151,214,0.85)' }}>
+                                {!founderData.contactPreview ? 'Loading preview…' : founderData.contactPreview.email ? `${founderData.contactPreview.email} · Sign up free for the full address` : 'Sign up free to view email'}
+                              </div>
+                            </div>
+                          </div>
+                        </SignInButton>
+                      ) : (
                       <a
                         href={emailInfo.href}
                         className="flex items-center gap-3 rounded-lg border border-white/8 bg-white/[.02] px-3 py-2.5 hover:bg-white/[.05] transition-colors group"
@@ -348,6 +378,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                         </div>
                         <svg className="w-3.5 h-3.5 text-neutral-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                       </a>
+                      )}
                     </ContactInfoGate>
                   )
                 )}

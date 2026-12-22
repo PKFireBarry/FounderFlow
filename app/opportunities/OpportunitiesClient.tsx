@@ -324,10 +324,16 @@ function EntryCard(props: EntryCardProps) {
                   </button>
                 }
               >
+                {!isSignedIn ? (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-2 py-1 text-xs" style={{ color: 'rgba(180,151,214,0.85)' }}>
+                    LinkedIn · Preview
+                  </span>
+                ) : (
                 <a href={linkedinUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs" aria-label="LinkedIn profile">
                   <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-blue-600"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z" /></svg>
                   LinkedIn
                 </a>
+                )}
               </ContactInfoGate>
             )}
             {emailInfo && (
@@ -352,10 +358,16 @@ function EntryCard(props: EntryCardProps) {
                   </button>
                 }
               >
+                {!isSignedIn ? (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-2 py-1 text-xs" style={{ color: 'rgba(180,151,214,0.85)' }}>
+                    Email · Preview
+                  </span>
+                ) : (
                 <a href={emailInfo.href} className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs" aria-label="Email">
                   <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-green-600"><path d="M2 6.75A2.75 2.75 0 0 1 4.75 4h14.5A2.75 2.75 0 0 1 19.25 20H4.75A2.75 2.75 0 0 1 2 17.25V6.75Z" /><path d="m4 6 8 6 8-6" opacity=".35" /></svg>
                   Email
                 </a>
+                )}
               </ContactInfoGate>
             )}
             {/* Roles/Careers URL */}
@@ -771,8 +783,9 @@ export default function EntryPage() {
     run();
   }, [isSignedIn]);
 
-  // Asks the server to unlock one entry's real email/linkedinurl (anonymous
-  // visitors: consumes one of their 3 free reveals/24h, enforced server-side;
+  // Asks the server to unlock one entry's contact info (anonymous visitors:
+  // consumes one of their 3 free previews/24h, enforced server-side, and only
+  // gets a masked teaser;
   // paid users never need this since the bulk fetch already includes real
   // values). No-ops for signed-in-but-unpaid users — they get zero previews.
   const revealContact = useCallback(async (id: string) => {
@@ -780,6 +793,14 @@ export default function EntryPage() {
       const res = await fetch(`/api/opportunities/${id}/reveal`, { method: 'POST' });
       if (!res.ok) return;
       const data = await res.json();
+      if (data.partial) {
+        // Signed-out teaser: masked email domain and whether LinkedIn exists.
+        // The real values never reach the browser.
+        const contactPreview = { email: data.email ?? null, hasLinkedIn: !!data.hasLinkedIn };
+        setItems(prev => prev.map(it => it.id === id ? { ...it, contactPreview } : it));
+        setSelectedFounder((prev: any) => (prev && prev.id === id ? { ...prev, contactPreview } : prev));
+        return;
+      }
       setItems(prev => prev.map(it => it.id === id ? { ...it, email: data.email ?? it.email, linkedinurl: data.linkedinurl ?? it.linkedinurl, url: data.url ?? it.url } : it));
       setSelectedFounder((prev: any) => {
         if (!prev || prev.id !== id) return prev;
@@ -1271,7 +1292,8 @@ export default function EntryPage() {
                               linkedinUrl,
                               emailHref,
                               published,
-                              isStale
+                              isStale,
+                              contactPreview: it.contactPreview ?? null
                             });
                           }}
                         />
@@ -1359,7 +1381,8 @@ export default function EntryPage() {
                               linkedinUrl,
                               emailHref,
                               published,
-                              isStale
+                              isStale,
+                              contactPreview: it.contactPreview ?? null
                             });
                           }}
                           even={idx % 2 === 0}
