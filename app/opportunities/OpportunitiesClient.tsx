@@ -15,6 +15,7 @@ import { isValidApplyUrl, isValidActionableUrl } from "../../lib/url-validation"
 import { extractRoleKeywords } from "@/lib/entry-helpers";
 import { deriveCompanySlug } from "../../lib/company-slug";
 import { isNA, firstNonNA, cleanEmail, mailtoHref, asHttpUrl, prettyDomain, chooseLinks } from "../../lib/entry-links";
+import { isLockedContact } from "../../lib/contact-sentinels";
 import TagFilter from "./components/TagFilter";
 import ViewToggle, { type ViewMode } from "./components/ViewToggle";
 import EntryRow from "./components/EntryRow";
@@ -311,7 +312,7 @@ function EntryCard(props: EntryCardProps) {
                 bypassGate={anonFreePreview}
                 fallback={
                   <button
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => { if (isSignedIn) e.stopPropagation(); }}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition-colors ${
                       !isSignedIn
                         ? 'border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 hover:bg-[var(--wisteria)]/20'
@@ -326,10 +327,17 @@ function EntryCard(props: EntryCardProps) {
                   </button>
                 }
               >
-                <a href={linkedinUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs" aria-label="LinkedIn profile">
-                  <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-blue-600"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z" /></svg>
-                  LinkedIn
-                </a>
+                {isLockedContact(linkedinUrl) ? (
+                  <button type="button" className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs">
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-blue-600"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z" /></svg>
+                    LinkedIn
+                  </button>
+                ) : (
+                  <a href={linkedinUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs" aria-label="LinkedIn profile">
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-blue-600"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z" /></svg>
+                    LinkedIn
+                  </a>
+                )}
               </ContactInfoGate>
             )}
             {emailInfo && (
@@ -339,7 +347,7 @@ function EntryCard(props: EntryCardProps) {
                 bypassGate={anonFreePreview}
                 fallback={
                   <button
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => { if (isSignedIn) e.stopPropagation(); }}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition-colors ${
                       !isSignedIn
                         ? 'border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 hover:bg-[var(--wisteria)]/20'
@@ -354,10 +362,17 @@ function EntryCard(props: EntryCardProps) {
                   </button>
                 }
               >
-                <a href={emailInfo.href} className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs" aria-label="Email">
-                  <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-green-600"><path d="M2 6.75A2.75 2.75 0 0 1 4.75 4h14.5A2.75 2.75 0 0 1 19.25 20H4.75A2.75 2.75 0 0 1 2 17.25V6.75Z" /><path d="m4 6 8 6 8-6" opacity=".35" /></svg>
-                  Email
-                </a>
+                {isLockedContact(null, emailInfo.href) ? (
+                  <button type="button" className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs">
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-green-600"><path d="M2 6.75A2.75 2.75 0 0 1 4.75 4h14.5A2.75 2.75 0 0 1 19.25 20H4.75A2.75 2.75 0 0 1 2 17.25V6.75Z" /><path d="m4 6 8 6 8-6" opacity=".35" /></svg>
+                    Email
+                  </button>
+                ) : (
+                  <a href={emailInfo.href} className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs" aria-label="Email">
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-green-600"><path d="M2 6.75A2.75 2.75 0 0 1 4.75 4h14.5A2.75 2.75 0 0 1 19.25 20H4.75A2.75 2.75 0 0 1 2 17.25V6.75Z" /><path d="m4 6 8 6 8-6" opacity=".35" /></svg>
+                    Email
+                  </a>
+                )}
               </ContactInfoGate>
             )}
             {/* Roles/Careers URL */}

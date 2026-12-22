@@ -8,6 +8,7 @@ import { useSubscription } from '../hooks/useSubscription';
 import Link from 'next/link';
 import { isValidActionableUrl } from '../../lib/url-validation';
 import { deriveCompanySlug } from '../../lib/company-slug';
+import { isLockedContact } from '../../lib/contact-sentinels';
 
 interface FounderData {
   id: string;
@@ -269,7 +270,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                     <ContactInfoGate
                       feature="LinkedIn Profiles"
                       description="Upgrade to access LinkedIn profiles and generate personalized outreach messages."
-                      bypassGate={anonFreePreview}
+                      bypassGate={anonFreePreview && !isLockedContact(founderData.linkedinUrl)}
                       fallback={!isSignedIn ? (
                         <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
                           <div className="flex items-center gap-3 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-2.5 cursor-pointer hover:bg-[var(--wisteria)]/20 transition-colors">
@@ -319,7 +320,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                     <ContactInfoGate
                       feature="Email Addresses"
                       description="Upgrade to access email addresses and generate personalized outreach messages."
-                      bypassGate={anonFreePreview}
+                      bypassGate={anonFreePreview && !isLockedContact(null, founderData.emailHref)}
                       fallback={!isSignedIn ? (
                         <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
                           <div className="flex items-center gap-3 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-2.5 cursor-pointer hover:bg-[var(--wisteria)]/20 transition-colors">
