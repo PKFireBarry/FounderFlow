@@ -21,3 +21,36 @@ Allow: /companies
 Disallow: /*?*utm_*
 Disallow: /*?*ref=*
 Disallow: /*?*fbclid=*
+
+# AI training crawlers are not allowed anywhere on this site.
+# AI search bots and user-triggered AI fetchers (OAI-SearchBot, ChatGPT-User,
+# Claude-SearchBot, PerplexityBot, Meta-WebIndexer and others) follow the
+# rules for all crawlers above.
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: meta-externalagent
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+# Opts out of Google's and Apple's AI training without affecting search.
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+# Shared AI-training preference signal that Google plans to read from 2027.
+User-agent: __usage_ai-training
+Disallow: /

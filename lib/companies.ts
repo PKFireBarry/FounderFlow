@@ -408,6 +408,9 @@ async function getAllEntriesMemoized(): Promise<EntryRecord[]> {
   return allEntriesInflight;
 }
 
+// Company data refreshes every 12 hours. It used to be hourly, which meant
+// crawlers walking the ~2,100 company pages kept triggering rebuilds that
+// reread the whole Firestore entry collection.
 const getCachedRecords = unstable_cache(
   async (): Promise<CompanyRecord[]> => {
     const entries = await getAllEntriesMemoized();
@@ -417,7 +420,7 @@ const getCachedRecords = unstable_cache(
     return records;
   },
   ['companies-records-v5'],
-  { revalidate: 3600, tags: ['companies'] }
+  { revalidate: 12 * 60 * 60, tags: ['companies'] }
 );
 
 // Its own cache entry, so the records above stay well under the 2MB limit.
@@ -428,7 +431,7 @@ const getCachedCards = unstable_cache(
       .sort((a, b) => a.name.localeCompare(b.name));
   },
   ['company-cards-v5'],
-  { revalidate: 3600, tags: ['companies'] }
+  { revalidate: 12 * 60 * 60, tags: ['companies'] }
 );
 
 /** Every company as a light card, by name. */
@@ -450,7 +453,7 @@ const getCachedEntriesForSlug = unstable_cache(
     return index.get(slug) ?? [];
   },
   ['company-entries-for-slug-v2'],
-  { revalidate: 3600, tags: ['companies'] }
+  { revalidate: 12 * 60 * 60, tags: ['companies'] }
 );
 
 export async function listCompanies(): Promise<CompanyRecord[]> {
