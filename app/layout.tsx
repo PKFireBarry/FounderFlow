@@ -31,7 +31,7 @@ const dmSerifDisplay = DM_Serif_Display({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.founderflow.space"),
-  title: "Founder Flow | Early-Stage Startup Opportunities",
+  title: "FounderFlow: Startup Jobs and Direct Founder Contacts",
   description: "Access early-stage startup opportunities before they hit mainstream job boards. Connect directly with seed-stage founders and get verified contact info.",
   keywords: "startup jobs not on linkedin, direct founder contact, verified founder emails, startup founder outreach, founder contact information, skip the job boards, early-stage startup jobs, startup hiring directory",
   authors: [{ name: "Founder Flow" }],
@@ -56,13 +56,13 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Founder Flow",
-    title: "Founder Flow | Early-Stage Startup Opportunities",
+    title: "FounderFlow: Startup Jobs and Direct Founder Contacts",
     description: "Startup jobs you won't find on LinkedIn. Connect directly with seed-stage founders and get verified contact info.",
     url: "https://www.founderflow.space",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Founder Flow | Early-Stage Startup Opportunities",
+    title: "FounderFlow: Startup Jobs and Direct Founder Contacts",
     description: "Startup jobs you won't find on LinkedIn. Connect directly with seed-stage founders and get verified contact info.",
   },
   alternates: {
