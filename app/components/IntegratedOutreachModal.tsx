@@ -73,6 +73,12 @@ export default function IntegratedOutreachModal({ jobData, onClose, demoMessage 
       });
 
       if (!response.ok) {
+        // Missing resume or profile: the server says what to do, so show it.
+        const body = await response.json().catch(() => null);
+        if ((response.status === 400 || response.status === 404) && body?.error) {
+          setError(`${body.error} Add it under Dashboard > Context Settings.`);
+          return;
+        }
         throw new Error('Failed to generate outreach message');
       }
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { clientDb, collection, getDocs, query, addDoc, doc, deleteDoc, where } from '@/lib/firebase/user-data';
-import { useUser, SignInButton } from '@clerk/nextjs';
+import { useUser, SignUpButton } from '@clerk/nextjs';
 import { usePostHog } from 'posthog-js/react';
 import Navigation from "../components/Navigation";
 import FounderDetailModal from "../components/FounderDetailModal";
@@ -167,16 +167,13 @@ export default function EntryPage() {
   // Auto-fit entries to viewport height
   useEffect(() => {
     function computeFit() {
-      const vh = window.innerHeight;
       const vw = window.innerWidth;
       // A list is for scanning, so it scrolls: a fixed, dense page.
       if (view === "list") return LIST_PAGE;
 
-      // Cards: only as many as fit this screen.
+      // Cards: enough to scroll through. Fitting one screen showed only 4 of thousands.
       const cols = vw >= 1536 ? 5 : vw >= 1280 ? 4 : vw >= 1024 ? 3 : vw >= 640 ? 2 : 1;
-      const cardH = 500;
-      const rows = Math.max(1, Math.floor((vh - 340) / cardH));
-      return cols === 1 ? 4 : rows * cols;
+      return cols === 1 ? 12 : cols * 5;
     }
     // Set initial fit and reset page
     setEntriesPerPage(computeFit());
@@ -907,7 +904,7 @@ export default function EntryPage() {
 
               {/* Pagination */}
               {totalPages > 1 && (
-                <nav className={isList ? "flex flex-shrink-0 items-center justify-center gap-1 pt-2" : "sticky bottom-0 bg-[#0a0b14]/95 backdrop-blur-sm py-3 mt-6 -mx-3 px-3 sm:-mx-6 sm:px-6 flex items-center justify-center gap-1 z-10"}
+                <nav className={isList ? "flex flex-shrink-0 items-center justify-center gap-1 pt-2" : `sticky ${bannerShown ? "bottom-[68px]" : "bottom-0"} bg-[#0a0b14]/95 backdrop-blur-sm py-3 mt-6 -mx-3 px-3 sm:-mx-6 sm:px-6 flex items-center justify-center gap-1 z-10`}
                   style={isList ? undefined : { borderTop: '1px solid rgba(255,255,255,.06)' }}>
                   <button
                     onClick={() => { setCurrentPage(Math.max(1, currentPage - 1)); scrollListTop(); }}
@@ -1004,10 +1001,10 @@ export default function EntryPage() {
         <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10" style={{ background: '#11121b' }}>
           <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
             <p className="text-sm text-neutral-200">
-              You&apos;ve used your 3 free previews. Sign up free to keep browsing and save contacts.
+              You&apos;ve used your 3 free previews. Sign up free, no card: every contact for 7 days, then 3 a day.
             </p>
             <div className="flex items-center gap-2 flex-shrink-0">
-              <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
+              <SignUpButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
                 <button
                   onClick={() => posthog?.capture('soft_gate_converted')}
                   className="rounded-lg px-4 py-1.5 text-sm font-semibold"
@@ -1015,7 +1012,7 @@ export default function EntryPage() {
                 >
                   Sign up free
                 </button>
-              </SignInButton>
+              </SignUpButton>
               <button
                 onClick={() => {
                   posthog?.capture('soft_gate_dismissed');
