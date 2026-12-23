@@ -112,10 +112,11 @@ export default function Home() {
     try {
       const publishedDate = new Date(publishedStr);
       if (isNaN(publishedDate.getTime())) return 'Recently';
-      const now = new Date();
-      const diffDays = Math.ceil(Math.abs(now.getTime() - publishedDate.getTime()) / (1000 * 60 * 60 * 24));
-      const dateStr = publishedDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-      const timeAgo = diffDays === 1 ? '1 day ago' : diffDays < 7 ? `${diffDays} days ago` : diffDays < 30 ? `${Math.ceil(diffDays / 7)} weeks ago` : diffDays < 365 ? `${Math.ceil(diffDays / 30)} months ago` : `${Math.ceil(diffDays / 365)} years ago`;
+      // Calendar days, the same count the directory and companies pages use.
+      const diffDays = Math.max(0, Math.floor(Date.now() / 86_400_000) - Math.floor(publishedDate.getTime() / 86_400_000));
+      const dateStr = publishedDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+      const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+      const timeAgo = diffDays === 0 ? 'today' : diffDays < 7 ? ago(diffDays, 'day') : diffDays < 30 ? ago(Math.floor(diffDays / 7), 'week') : diffDays < 365 ? ago(Math.floor(diffDays / 30), 'month') : ago(Math.floor(diffDays / 365), 'year');
       return `${dateStr} • ${timeAgo}`;
     } catch { return 'Recently'; }
   };
@@ -374,7 +375,7 @@ export default function Home() {
                     style={{ boxShadow: '0 4px 20px rgba(180, 151, 214, 0.2)' }}
                   >
                     <span className="pulse-dot-green" />
-                    <span className="font-semibold">{displayCount > 0 ? `${displayCount}+` : '3,000+'}</span> founders in database
+                    <span className="font-semibold">{displayCount > 0 ? `${displayCount.toLocaleString('en-US')}+` : '3,000+'}</span> founders in database
                   </div>
                 </div>
 

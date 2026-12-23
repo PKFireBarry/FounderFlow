@@ -471,9 +471,8 @@ export default function EntryPage() {
     if (!d) return "N/A";
     const abs = d.toLocaleDateString();
     const now = Date.now();
-    const diffMs = now - d.getTime();
-    if (diffMs < 0) return abs;
-    const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    if (now < d.getTime()) return abs;
+    const days = Math.floor(now / 86_400_000) - Math.floor(d.getTime() / 86_400_000);
     let rel = "today";
     if (days === 1) rel = "1 day ago";
     else if (days > 1 && days < 30) rel = `${days} days ago`;
