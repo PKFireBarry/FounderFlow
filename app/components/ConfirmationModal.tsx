@@ -70,7 +70,7 @@ export default function ConfirmationModal({
       />
       
       {/* Modal */}
-      <div className="relative panel rounded-xl max-w-md w-full p-6 shadow-xl">
+      <div className="relative bg-[#11121b] border border-white/10 rounded-xl max-w-md w-full p-6 shadow-xl">
         {/* Icon */}
         {icon || defaultIcon}
         

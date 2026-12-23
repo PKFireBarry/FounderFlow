@@ -17,7 +17,6 @@ import NotificationSettings from '../components/NotificationSettings';
 import { useSubscription } from '../hooks/useSubscription';
 import PaywallModal from '../components/PaywallModal';
 import { isValidActionableUrl } from '../../lib/url-validation';
-import SavedContactCard from '../components/SavedContactCard';
 
 interface SavedJob {
   id: string;
@@ -608,6 +607,13 @@ export default function Dashboard() {
                 const outreachInfo = getLatestOutreachInfo(job.name || '', job.company || '');
                 const avatarInfo = getAvatarInfo(job.name, job.company, job.company_url, job.url);
                 const roleBadgeClass = getRoleBadgeClass(job.role);
+                // Show only what this contact has; some saved rows hold "n/a" as text.
+                const about = (job.company_info || '').replace(/^\s*n\/a\b\s*/i, '').replace(/^\((.*)\)$/, '$1').trim();
+                const hasApply = !!job.apply_url && isValidActionableUrl(job.apply_url, { context: 'apply_url' });
+                const hasLinkedIn = !!job.linkedinurl && isValidActionableUrl(job.linkedinurl, { context: 'linkedin_url' });
+                const hasCareers = !!job.url && job.url !== job.apply_url && isValidActionableUrl(job.url, { context: 'careers_url' });
+                const hasWebsite = !!job.company_url && job.company_url !== job.apply_url && job.company_url !== job.url && isValidActionableUrl(job.company_url, { context: 'company_url' });
+                const hasContactInfo = hasLinkedIn || !!getEmailInfo(job.email) || hasCareers || hasWebsite;
 
                 return (
                   <article
@@ -622,9 +628,9 @@ export default function Dashboard() {
                       }
                     }}
                   >
-                    <div className="p-4 h-[520px] flex flex-col">
-                      {/* Header with Avatar and Company Info - Fixed Height */}
-                      <div className="flex items-start gap-3 h-[80px]">
+                    <div className="p-4 h-full min-h-[420px] flex flex-col">
+                      {/* Header with Avatar and Company Info */}
+                      <div className="flex items-start gap-3">
                         <div className="card-initials flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden flex-shrink-0">
                           {avatarInfo.faviconUrl ? (
                             <img
@@ -650,15 +656,10 @@ export default function Dashboard() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">
-                              <h3 className="text-lg font-semibold text-white mb-1 truncate">{job.company}</h3>
-                              <div className="text-xs text-neutral-300 mb-1 h-8 overflow-hidden">
-                                <div className="line-clamp-2">
-                                  {job.company_info && job.company_info.length > 0
-                                    ? (job.company_info.length > 80 ? `${job.company_info.substring(0, 80)}...` : job.company_info)
-                                    : 'Technology company'
-                                  }
-                                </div>
-                              </div>
+                              <h3 className="text-lg font-semibold text-white mb-1 line-clamp-2 break-words">{job.company}</h3>
+                              {about && (
+                                <div className="text-xs text-neutral-300 mb-1 line-clamp-2">{about}</div>
+                              )}
                               <div className="text-xs text-neutral-400">
                                 {job.published && job.published.toDate ? (
                                   <span>{new Date(job.published.toDate()).toLocaleDateString()} • {(() => {
@@ -677,7 +678,7 @@ export default function Dashboard() {
                                     if (diffMonths === 1) return '1 month ago';
                                     return `${diffMonths} months ago`;
                                   })()}</span>
-                                ) : 'Recently'}
+                                ) : null}
                               </div>
                             </div>
                             <button
@@ -694,29 +695,27 @@ export default function Dashboard() {
                         </div>
                       </div>
 
-                      {/* Contact Name - Fixed Height */}
-                      <div className="h-[40px] mt-3">
-                        <span className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider">Contact</span>
-                        <div className="text-sm font-medium text-neutral-900 dark:text-white truncate mt-1">
-                          {job.name && job.name !== job.company ? job.name : (job.name || "Unknown")}
+                      {/* Contact Name */}
+                      {job.name && (
+                        <div className="mt-3">
+                          <span className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider">Contact</span>
+                          <div className="text-sm font-medium text-neutral-900 dark:text-white break-words mt-1">{job.name}</div>
                         </div>
-                      </div>
+                      )}
 
-                      {/* Role - Fixed Height */}
-                      <div className="h-[50px] mt-3">
+                      {/* Role */}
+                      <div className="mt-3">
                         <span className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider">Role</span>
                         <div className="mt-2 flex flex-wrap gap-1">
                           {job.role ? (
                             job.role.split(',').slice(0, 2).map((role, index) => {
                               const trimmedRole = role.trim();
-                              const truncatedRole = trimmedRole.length > 18 ? trimmedRole.substring(0, 18) + '...' : trimmedRole;
                               return (
                                 <span
                                   key={index}
                                   className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${roleBadgeClass}`}
-                                  title={trimmedRole} // Show full text on hover
                                 >
-                                  {truncatedRole}
+                                  {trimmedRole}
                                 </span>
                               );
                             })
@@ -728,10 +727,11 @@ export default function Dashboard() {
                         </div>
                       </div>
 
-                      {/* Contact Info - Fixed Height */}
-                      <div className="h-[60px] mt-3">
+                      {/* Contact Info */}
+                      {hasContactInfo && (
+                      <div className="mt-3">
                         <div className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider mb-1">Contact Info</div>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
                           {job.linkedinurl && isValidActionableUrl(job.linkedinurl, { context: 'linkedin_url' }) && (
                             <ContactInfoGate
                               feature="LinkedIn Profiles"
@@ -812,27 +812,24 @@ export default function Dashboard() {
                           })()}
                         </div>
                       </div>
+                      )}
 
-                      {/* Looking For - Fixed Height */}
-                      <div className="h-[50px] mt-3">
-                        <div className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider mb-1">Looking for</div>
-                        <div className="flex flex-wrap gap-1 overflow-hidden">
-                          {tags.length > 0 ? (
-                            tags.slice(0, 3).map((tag, index) => (
+                      {/* Looking For */}
+                      {tags.length > 0 && (
+                        <div className="mt-3">
+                          <div className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider mb-1">Looking for</div>
+                          <div className="flex flex-wrap gap-1">
+                            {tags.slice(0, 3).map((tag, index) => (
                               <span key={index} className="tag inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] leading-tight">
                                 {tag}
                               </span>
-                            ))
-                          ) : (
-                            <span className="tag inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] leading-tight">
-                              Open to opportunities
-                            </span>
-                          )}
+                            ))}
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       {/* Spacer */}
-                      <div className="flex-1"></div>
+                      <div className="flex-1 min-h-3"></div>
 
                       {/* Action footer */}
                       <div className="border-t border-neutral-200 dark:border-neutral-700 pt-2">
@@ -872,9 +869,9 @@ export default function Dashboard() {
                             </>
                           )}
                         </div>
-                        <div className={`grid gap-2 ${job.apply_url && isValidActionableUrl(job.apply_url, { context: 'apply_url' }) ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                        <div className={`grid gap-2 ${hasApply ? 'grid-cols-2' : 'grid-cols-1'}`}>
                           {/* Apply URL button - only show if available and valid */}
-                          {job.apply_url && isValidActionableUrl(job.apply_url, { context: 'apply_url' }) && (
+                          {hasApply && job.apply_url && (
                             <a
                               href={job.apply_url.startsWith('http') ? job.apply_url : `https://${job.apply_url}`}
                               target="_blank"
@@ -915,7 +912,7 @@ export default function Dashboard() {
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                               </svg>
                             )}
-                            {job.apply_url && isValidActionableUrl(job.apply_url, { context: 'apply_url' }) ? 'Outreach' : 'Generate Outreach'}
+                            {hasApply ? 'Outreach' : 'Generate Outreach'}
                           </button>
                         </div>
                       </div>

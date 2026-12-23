@@ -271,7 +271,7 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h2 className="text-xl font-bold text-gray-900">Your Profile & Resume</h2>
         <button
           onClick={saveProfile}
@@ -297,7 +297,7 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
       </div>
 
       {message && (
-        <div className={`mb-4 p-3 rounded-lg ${message.includes('successfully')
+        <div className={`mb-4 p-3 rounded-lg ${/successfully|^Resume text extracted/.test(message)
           ? 'bg-green-50 border border-green-200 text-green-800'
           : 'bg-red-50 border border-red-200 text-red-800'
           }`}>

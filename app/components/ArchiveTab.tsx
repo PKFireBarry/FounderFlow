@@ -210,7 +210,7 @@ export default function ArchiveTab() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-white">Generated Content Archive</h2>
           <p className="text-sm text-[#ccceda] mt-1">
@@ -277,7 +277,7 @@ export default function ArchiveTab() {
                       className="border border-white/10 rounded-lg p-3 hover:border-white/20 transition-colors cursor-pointer"
                       onClick={() => setSelectedRecord(record)}
                     >
-                      <div className="flex items-center justify-between mb-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <div className="flex items-center gap-2">
                           {getMessageTypeIcon(record.messageType)}
                           <span className="text-sm font-medium text-white capitalize">
@@ -317,7 +317,7 @@ export default function ArchiveTab() {
       {/* Message Detail Modal */}
       {selectedRecord && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="panel rounded-xl max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+          <div className="bg-[#11121b] border border-white/10 rounded-xl max-w-2xl w-full max-h-[80vh] overflow-y-auto">
             <div className="p-6">
               {/* Header */}
               <div className="flex items-center justify-between mb-4">

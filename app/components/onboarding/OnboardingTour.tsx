@@ -17,6 +17,7 @@ const CARD_EST_H = 240;
 const GAP = 14;
 const MARGIN = 12;
 const MOBILE_BP = 768;
+const NAV_MENU_BP = 1024; // same breakpoint as the signed-in menu in Navigation.tsx
 const MOBILE_NAV_H = 64;
 // The tour's board steps point at the wide drag board (see app/outreach/page.tsx),
 // so they are meaningless below this width — skip them below the board's own breakpoint,
@@ -41,7 +42,8 @@ function useMaxWidth(maxPx: number) {
 }
 
 function getRect(selector: string): Rect | null {
-  const el = document.querySelector(`[data-tour="${selector}"]`);
+  const matches = Array.from(document.querySelectorAll(`[data-tour="${selector}"]`));
+  const el = matches.find(m => m.getClientRects().length > 0) ?? matches[0];
   if (!el) return null;
   const r = el.getBoundingClientRect();
   return { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 };
@@ -407,7 +409,7 @@ export default function OnboardingTour({ onFinish }: Props) {
       await new Promise(r => setTimeout(r, 800));
     }
 
-    if (target.selector && target.selector.startsWith('tour-nav-') && window.innerWidth < MOBILE_BP) {
+    if (target.selector && target.selector.startsWith('tour-nav-') && window.innerWidth < NAV_MENU_BP) {
       window.dispatchEvent(new CustomEvent('onboarding:open-mobile-nav'));
       await new Promise(r => setTimeout(r, 250));
     }
