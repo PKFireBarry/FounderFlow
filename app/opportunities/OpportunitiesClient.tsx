@@ -764,7 +764,7 @@ export default function EntryPage() {
           <div className={`mb-3 flex items-center justify-between ${isList ? "[@media(max-height:760px)]:mb-1.5" : ""}`}>
             <h1 className="text-lg sm:text-xl font-semibold text-white">Browse the Directory</h1>
             <div className="flex items-center gap-3">
-              <div className="text-sm text-[#ccceda]">Showing {paginatedEntries.length} of {loadingRest ? 'the newest listings, loading the rest…' : totalEntries}</div>
+              <div className="text-sm text-[#ccceda]">Showing {paginatedEntries.length} of {loadingRest ? '…' : totalEntries}</div>
               {listAllowed && <ViewToggle value={viewMode} onChange={setViewMode} />}
             </div>
           </div>
