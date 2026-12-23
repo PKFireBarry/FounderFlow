@@ -697,8 +697,8 @@ export default function EntryPage() {
 
       <main className={isList ? `mx-auto flex w-full max-w-[2200px] min-h-0 flex-1 flex-col px-3 py-3 sm:px-6 sm:py-4 ${bannerShown ? "pb-16 sm:pb-16" : ""}` : "max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 py-4 sm:px-6 sm:py-8 space-y-6"}>
         {/* Header */}
-        <header className={isList ? "mb-3 flex-shrink-0" : "mb-6"}>
-          <div className="mb-3 flex items-center justify-between">
+        <header className={isList ? "mb-3 flex-shrink-0 [@media(max-height:760px)]:mb-2" : "mb-6"}>
+          <div className={`mb-3 flex items-center justify-between ${isList ? "[@media(max-height:760px)]:mb-1.5" : ""}`}>
             <h1 className="text-lg sm:text-xl font-semibold text-white">Browse the Directory</h1>
             <div className="flex items-center gap-3">
               <div className="text-sm text-[#ccceda]">Showing {paginatedEntries.length} of {totalEntries}</div>
@@ -707,7 +707,7 @@ export default function EntryPage() {
           </div>
 
           {/* Filters Panel — unified layout */}
-          <section data-tour="tour-filters" className="rounded-2xl p-3 sm:p-4" style={{
+          <section data-tour="tour-filters" className={`rounded-2xl p-3 sm:p-4 ${isList ? "[@media(max-height:760px)]:!p-2" : ""}`} style={{
             border: '1px solid rgba(255,255,255,.08)',
             background: 'rgba(255,255,255,.03)'
           }}>

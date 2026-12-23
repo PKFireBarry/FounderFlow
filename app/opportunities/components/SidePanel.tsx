@@ -22,12 +22,12 @@ interface SidePanelProps {
   onSaveState?: () => void;
 }
 
-const CTA = "flex-1 min-w-[180px] rounded-xl px-4 py-3 text-sm font-semibold transition-all flex items-center justify-center gap-2";
+const CTA = "flex-1 min-w-[180px] rounded-xl px-4 py-3 [@container(max-height:520px)]:py-2 text-sm font-semibold transition-all flex items-center justify-center gap-2";
 const CTA_STYLE = { background: "linear-gradient(90deg, var(--wisteria), var(--lavender-web))", color: "#0f1018" };
 
 // Contact tiles stretch to share the panel's spare height, so type and icons scale with it (cqh).
-const TILE = "glass-card flex h-full min-h-[68px] w-full flex-row items-center gap-3 p-3 text-left transition-all [@container(min-height:780px)]:flex-col [@container(min-height:780px)]:justify-center [@container(min-height:780px)]:text-center";
-const ICON_BOX = "flex flex-shrink-0 items-center justify-center rounded-xl w-[clamp(40px,6cqh,64px)] h-[clamp(40px,6cqh,64px)] [&>svg]:w-1/2 [&>svg]:h-1/2 [&>img]:w-1/2 [&>img]:h-1/2";
+const TILE = "glass-card flex h-full min-h-[68px] w-full flex-row items-center gap-3 p-3 [@container(max-height:520px)]:min-h-[50px] [@container(max-height:520px)]:p-2 text-left transition-all [@container(min-height:780px)]:flex-col [@container(min-height:780px)]:justify-center [@container(min-height:780px)]:text-center";
+const ICON_BOX = "flex flex-shrink-0 items-center justify-center rounded-xl w-[clamp(40px,6cqh,64px)] h-[clamp(40px,6cqh,64px)] [@container(max-height:520px)]:w-8 [@container(max-height:520px)]:h-8 [&>svg]:w-1/2 [&>svg]:h-1/2 [&>img]:w-1/2 [&>img]:h-1/2";
 
 function ContactLink({ href, icon, label, detail }: { href: string; icon: React.ReactNode; label: string; detail: string }) {
   return (
@@ -45,7 +45,7 @@ function ContactLink({ href, icon, label, detail }: { href: string; icon: React.
 
 function LockedLink({ label, hint }: { label: string; hint: string }) {
   return (
-    <div className="flex h-full min-h-[68px] w-full cursor-pointer flex-row items-center gap-3 rounded-xl border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 p-3 text-left hover:bg-[var(--wisteria)]/20 [@container(min-height:780px)]:flex-col [@container(min-height:780px)]:justify-center [@container(min-height:780px)]:text-center">
+    <div className="flex h-full min-h-[68px] w-full cursor-pointer flex-row items-center gap-3 rounded-xl border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 p-3 [@container(max-height:520px)]:min-h-[50px] [@container(max-height:520px)]:p-2 text-left hover:bg-[var(--wisteria)]/20 [@container(min-height:780px)]:flex-col [@container(min-height:780px)]:justify-center [@container(min-height:780px)]:text-center">
       <LockIcon className="flex-shrink-0 w-[clamp(20px,3cqh,32px)] h-[clamp(20px,3cqh,32px)] text-[var(--wisteria)]" />
       <div>
         <div className="font-semibold text-[var(--wisteria)] text-[clamp(14px,1.8cqh,18px)]">{label}</div>
@@ -123,7 +123,7 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
     <aside className="flex flex-col h-full min-h-0 rounded-xl overflow-hidden [container-type:size]" style={{ background: "rgba(14,15,24,.92)", border: "1px solid rgba(180,151,214,.15)" }} aria-label={`${companyName} details`}>
       <div className="h-[2px] w-full flex-shrink-0" style={{ background: "linear-gradient(90deg, var(--wisteria), var(--lavender-web), var(--wisteria))" }} />
 
-      <div className="flex items-center gap-4 p-5 border-b border-white/6 flex-shrink-0">
+      <div className="flex items-center gap-4 p-5 [@container(max-height:520px)]:gap-3 [@container(max-height:520px)]:px-3 [@container(max-height:520px)]:py-2 border-b border-white/6 flex-shrink-0">
         <div className="flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden flex-shrink-0" style={{ background: "linear-gradient(135deg, rgba(180,151,214,0.1), rgba(5,32,74,0.15))", border: "1px solid rgba(180,151,214,0.2)" }}>
           {favicon && (
             <img
@@ -154,9 +154,9 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-[clamp(16px,2.4cqh,32px)] overflow-y-auto overscroll-contain p-[clamp(20px,2.4cqh,32px)]">
+      <div className="flex min-h-0 flex-1 flex-col gap-[clamp(16px,2.4cqh,32px)] overflow-y-auto overscroll-contain p-[clamp(20px,2.4cqh,32px)] [@container(max-height:520px)]:gap-2.5 [@container(max-height:520px)]:p-3">
         <div className="flex-shrink-0">
-          <div className="flex flex-wrap items-center gap-2 mb-3">
+          <div className="flex flex-wrap items-center gap-2 mb-3 [@container(max-height:520px)]:mb-1">
             <span className="font-medium text-[clamp(14px,1.8cqh,18px)]" style={{ color: "var(--lavender-web)" }}>{role ?? "Founder"}</span>
             {published !== "N/A" && (
               <>
@@ -170,12 +170,12 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
               </span>
             )}
           </div>
-          {companyInfo && <p className="text-neutral-300 leading-relaxed text-[clamp(14px,1.9cqh,20px)]">{companyInfo}</p>}
+          {companyInfo && <p className="text-neutral-300 leading-relaxed text-[clamp(14px,1.9cqh,20px)] [@container(max-height:520px)]:line-clamp-2">{companyInfo}</p>}
         </div>
 
         {contacts.length > 0 && (
           <section className="flex flex-[3_0_auto] flex-col">
-            <h3 className="mb-3 flex-shrink-0 font-semibold text-white text-[clamp(15px,1.9cqh,19px)]">Contact</h3>
+            <h3 className="mb-3 [@container(max-height:520px)]:mb-1.5 flex-shrink-0 font-semibold text-white text-[clamp(15px,1.9cqh,19px)]">Contact</h3>
             {/* Tiles share the height; an odd one out takes the full width */}
             <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2">
               {contacts}
@@ -185,7 +185,7 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
 
         {lookingForTags.length > 0 && (
           <section className="flex flex-[1_0_auto] flex-col">
-            <h3 className="mb-3 flex-shrink-0 font-semibold text-white text-[clamp(15px,1.9cqh,19px)]">Looking For</h3>
+            <h3 className="mb-3 [@container(max-height:520px)]:mb-1.5 flex-shrink-0 font-semibold text-white text-[clamp(15px,1.9cqh,19px)]">Looking For</h3>
             <div className="flex flex-1 flex-wrap content-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[.02] p-4">
               {lookingForTags.map((tag, i) => (
                 <span key={i} className="rounded-full px-3.5 py-1.5 font-medium text-[clamp(13px,1.8cqh,18px)]" style={{ background: "rgba(180,151,214,0.1)", border: "1px solid rgba(180,151,214,0.2)", color: "var(--lavender-web)" }}>{tag}</span>
@@ -196,7 +196,7 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
         )}
       </div>
 
-      <div className="flex flex-shrink-0 flex-wrap gap-2.5 border-t border-white/6 p-4">
+      <div className="flex flex-shrink-0 flex-wrap gap-2.5 border-t border-white/6 p-4 [@container(max-height:520px)]:p-2">
         {!isSignedIn ? (
           <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
             <button type="button" className={CTA} style={CTA_STYLE}><ChatIcon className="w-4 h-4" />Sign up free to generate outreach</button>
