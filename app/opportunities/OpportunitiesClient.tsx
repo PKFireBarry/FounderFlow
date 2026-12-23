@@ -96,6 +96,8 @@ export default function EntryPage() {
   const { isSignedIn, user } = useUser();
   const posthog = usePostHog();
   const [items, setItems] = useState<EntryDoc[]>([]);
+  // True while only the newest listings are in and the rest are on their way.
+  const [loadingRest, setLoadingRest] = useState(false);
   const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -288,6 +290,27 @@ export default function EntryPage() {
     const CACHE_KEY = 'ff_cache_opportunities_entries';
     const CACHE_TTL = 10 * 60 * 1000; // 10 minutes
 
+    let cancelled = false;
+    // Keep anything already unlocked or previewed when a fuller list replaces the first one.
+    const mergeRows = (rows: EntryDoc[]) =>
+      setItems(prev => {
+        const seen = new Map(prev.map(it => [it.id, it]));
+        return rows.map(row => {
+          const old = seen.get(row.id);
+          return old ? { ...row, __revealed: old.__revealed, contactPreview: old.contactPreview } : row;
+        });
+      });
+    const load = async (url: string) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Failed to load (${res.status})`);
+      const { entries, revealQuota: quota } = await res.json();
+      if (!cancelled) {
+        mergeRows(entries as EntryDoc[]);
+        setRevealQuota(quota ?? null);
+      }
+      return entries as EntryDoc[];
+    };
+
     const run = async () => {
       // Serve from cache if fresh. Signed-in users always hit the network so a
       // just-upgraded Pro subscriber doesn't sit behind a stale redacted cache.
@@ -309,23 +332,29 @@ export default function EntryPage() {
         // Fetched server-side: contact info (email/linkedinurl) for entries
         // the caller isn't entitled to is redacted before it ever reaches the
         // browser. See app/api/opportunities/route.ts.
-        const res = await fetch('/api/opportunities');
-        if (!res.ok) throw new Error(`Failed to load (${res.status})`);
-        const { entries, revealQuota: quota } = await res.json();
-        const rows = entries as EntryDoc[];
-        setItems(rows);
-        setRevealQuota(quota ?? null);
+        // The newest listings first, then everything.
+        setLoadingRest(true);
+        await load('/api/opportunities?first=120');
+        if (cancelled) return;
+        setLoading(false);
+        const rows = await load('/api/opportunities');
+        if (cancelled) return;
+        setLoadingRest(false);
         if (!isSignedIn) {
           try { localStorage.setItem(CACHE_KEY, JSON.stringify({ data: rows, ts: Date.now() })); } catch { /* ignore quota errors */ }
         }
       } catch (e: any) {
-        setError(e?.message ?? "Failed to load");
+        if (!cancelled) setError(e?.message ?? "Failed to load");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     run();
-  }, [isSignedIn]);
+    return () => { cancelled = true; };
+    // Rerun only when signed-in state really changes, not while it is still unknown,
+    // so a signed-out visit does not download the list twice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!isSignedIn]);
 
   // Asks the server to unlock one entry's contact info. Signed-out visitors
   // use one of their 3 daily previews and only get a masked teaser. Free
@@ -737,7 +766,7 @@ export default function EntryPage() {
           <div className={`mb-3 flex items-center justify-between ${isList ? "[@media(max-height:760px)]:mb-1.5" : ""}`}>
             <h1 className="text-lg sm:text-xl font-semibold text-white">Browse the Directory</h1>
             <div className="flex items-center gap-3">
-              <div className="text-sm text-[#ccceda]">Showing {paginatedEntries.length} of {totalEntries}</div>
+              <div className="text-sm text-[#ccceda]">Showing {paginatedEntries.length} of {loadingRest ? 'the newest listings, loading the rest…' : totalEntries}</div>
               {listAllowed && <ViewToggle value={viewMode} onChange={setViewMode} />}
             </div>
           </div>
