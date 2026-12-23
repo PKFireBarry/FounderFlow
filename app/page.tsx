@@ -733,13 +733,13 @@ export default function Home() {
                 <p className="text-neutral-500 text-sm mb-8">Get started with founder outreach</p>
 
                 <div className="space-y-3 flex-1">
-                  {['Browse unlimited opportunities', 'Save to dashboard', 'Basic company information'].map((f) => (
+                  {['Browse unlimited opportunities', 'Save to dashboard', 'Basic company information', '3 contact reveals a day (LinkedIn & email)'].map((f) => (
                     <div key={f} className="flex items-center gap-2.5 text-base">
                       <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
                       <span className="text-neutral-400">{f}</span>
                     </div>
                   ))}
-                  {['No LinkedIn or email access', 'No AI outreach generation', 'No outreach tracking boards'].map((f) => (
+                  {['No AI outreach generation', 'No outreach tracking boards'].map((f) => (
                     <div key={f} className="flex items-center gap-2.5 text-base opacity-40">
                       <svg className="w-4 h-4 text-neutral-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                       <span className="text-neutral-500">{f}</span>
@@ -925,7 +925,7 @@ export default function Home() {
                 <div className="bg-white/5 border border-white/10 rounded-xl p-4">
                   <div className="text-sm text-neutral-200 leading-relaxed whitespace-pre-wrap">{selectedMessage.message}</div>
                 </div>
-                <div className="mt-4 text-xs text-neutral-500"><strong>Note:</strong> This is demo data. Upgrade to Pro to access real founder contact information and AI-powered message generation.</div>
+                <div className="mt-4 text-xs text-neutral-500"><strong>Note:</strong> This is demo data. Upgrade to Pro to access every founder&apos;s contact information and AI-powered message generation.</div>
               </div>
             </div>
           </div>
