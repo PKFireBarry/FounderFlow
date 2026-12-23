@@ -2,6 +2,7 @@
 
 import { useState, type ChangeEvent } from 'react';
 import GenerationLoadingOverlay from './GenerationLoadingOverlay';
+import { OUTREACH_CHANGED } from '../../lib/followups';
 
 interface JobData {
   company?: string;
@@ -105,6 +106,7 @@ export default function IntegratedOutreachModal({ jobData, onClose, demoMessage 
       }
 
       setIsSaved(true);
+      window.dispatchEvent(new Event(OUTREACH_CHANGED));
     } catch (err) {
       setError('Failed to save to board. Please try again.');
       console.error('Error saving outreach:', err);

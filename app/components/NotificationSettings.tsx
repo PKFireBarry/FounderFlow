@@ -235,7 +235,8 @@ export default function NotificationSettings() {
               <ul className="text-xs text-blue-300 space-y-1">
                 <li>• Notifications only appear for outreach that hasn't received a response (still in "Sent" stage)</li>
                 <li>• Once you move an outreach to "Responded" or any other stage, notifications stop</li>
-                <li>• Notifications check happens every time you log in to the app</li>
+                <li>• If you say there's no response yet, we ask again after the reminder time you set above</li>
+                <li>• You get one reminder per founder, however many messages you've sent them</li>
                 <li>• LinkedIn typically gets faster responses, so we recommend shorter intervals</li>
               </ul>
             </div>

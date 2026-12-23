@@ -11,6 +11,7 @@ import { useToast } from '../hooks/useToast';
 import { useSubscription } from '../hooks/useSubscription';
 import PaywallModal from '../components/PaywallModal';
 import { isValidActionableUrl } from '../../lib/url-validation';
+import { openOutreachChannel } from '../../lib/followups';
 
 interface OutreachRecord {
   id: string;
@@ -231,6 +232,12 @@ export default function OutreachBoard() {
       stopPolling();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
+  }, [isSignedIn, user?.id]);
+
+  // Show answers given in the reminders, or changes made in another tab, right away
+  useEffect(() => {
+    if (!isSignedIn || !user?.id) return;
+    return openOutreachChannel(fetchOutreachData).close;
   }, [isSignedIn, user?.id]);
 
   const updateStageInFirebase = async (recordId: string, newStage: string, allRecordIds: string[] = []) => {

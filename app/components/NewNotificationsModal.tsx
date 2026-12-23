@@ -1,25 +1,12 @@
 "use client";
 
-import { useEffect, useState } from 'react';
 import { useNotifications } from '../hooks/useNotifications';
 
-interface NewNotificationsModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
+export default function NewNotificationsModal() {
+  const { notifications, popupOpen, closePopup, setBellOpen, hasBell } = useNotifications();
 
-export default function NewNotificationsModal({ isOpen, onClose }: NewNotificationsModalProps) {
-  const { notifications, unreadCount } = useNotifications();
-  const [hasShown, setHasShown] = useState(false);
-
-  // Auto-show modal on login if there are new notifications
-  useEffect(() => {
-    if (isOpen && !hasShown && unreadCount > 0) {
-      setHasShown(true);
-    }
-  }, [isOpen, hasShown, unreadCount]);
-
-  if (!isOpen || unreadCount === 0) return null;
+  // Wait for a page with the bell, since that is where reminders are answered.
+  if (!popupOpen || !hasBell) return null;
 
   const urgentNotifications = notifications.filter(n => n.type === 'ghosted_check');
   const reminderNotifications = notifications.filter(n => n.type === 'reminder');
@@ -38,7 +25,7 @@ export default function NewNotificationsModal({ isOpen, onClose }: NewNotificati
             <div>
               <h3 className="text-lg font-semibold text-white">New Notifications</h3>
               <p className="text-sm text-neutral-400">
-                You have {unreadCount} new notification{unreadCount !== 1 ? 's' : ''}
+                You have {notifications.length} new notification{notifications.length !== 1 ? 's' : ''}
               </p>
             </div>
           </div>
@@ -63,7 +50,7 @@ export default function NewNotificationsModal({ isOpen, onClose }: NewNotificati
                         {notification.founderName}
                       </p>
                       <span className="text-xs text-red-400 font-medium">
-                        {notification.daysSinceCreated} days
+                        {notification.daysWaiting} days
                       </span>
                     </div>
                     <p className="text-xs text-neutral-400">
@@ -97,7 +84,7 @@ export default function NewNotificationsModal({ isOpen, onClose }: NewNotificati
                         {notification.founderName}
                       </p>
                       <span className="text-xs text-blue-400 font-medium">
-                        {notification.daysSinceCreated} days
+                        {notification.daysWaiting} days
                       </span>
                     </div>
                     <p className="text-xs text-neutral-400">
@@ -130,13 +117,16 @@ export default function NewNotificationsModal({ isOpen, onClose }: NewNotificati
         {/* Footer */}
         <div className="px-6 py-4 border-t border-white/10 flex gap-3">
           <button
-            onClick={onClose}
+            onClick={closePopup}
             className="flex-1 focus-ring rounded-lg px-4 py-2 text-sm font-medium border border-white/20 text-neutral-300 hover:bg-white/5 transition-colors"
           >
             Later
           </button>
           <button
-            onClick={onClose}
+            onClick={() => {
+              closePopup();
+              setBellOpen(true);
+            }}
             className="flex-1 focus-ring rounded-lg px-4 py-2 text-sm font-medium bg-[var(--lavender-web)] text-[#0f1018] hover:bg-[var(--lavender-web)]/90 transition-colors"
           >
             View Notifications

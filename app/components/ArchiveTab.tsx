@@ -4,6 +4,7 @@ import { useUser } from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, deleteDoc, doc, orderBy, Timestamp } from 'firebase/firestore';
 import { clientDb } from '../../lib/firebase/client';
+import { OUTREACH_CHANGED } from '../../lib/followups';
 import ConfirmationModal from './ConfirmationModal';
 
 interface OutreachRecord {
@@ -105,6 +106,7 @@ export default function ArchiveTab() {
   const deleteRecord = async (recordId: string) => {
     try {
       await deleteDoc(doc(clientDb, "outreach_records", recordId));
+      window.dispatchEvent(new Event(OUTREACH_CHANGED));
       setOutreachRecords(prev => prev.filter(record => record.id !== recordId));
       setSelectedRecord(null);
     } catch (error) {

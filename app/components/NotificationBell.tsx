@@ -1,12 +1,24 @@
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
+import { useRef, useEffect } from 'react';
 import { useNotifications } from '../hooks/useNotifications';
 
 export default function NotificationBell() {
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { notifications, unreadCount, executeAction, dismissNotification, markAllAsRead } = useNotifications();
+  const {
+    notifications,
+    saving,
+    error,
+    answer,
+    dismissAll,
+    bellOpen: isDropdownOpen,
+    setBellOpen: setIsDropdownOpen,
+    registerBell,
+  } = useNotifications();
+  // The badge counts what still needs an answer, so opening the bell doesn't clear it.
+  const unreadCount = notifications.length;
+
+  useEffect(() => registerBell(), [registerBell]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -18,14 +30,9 @@ export default function NotificationBell() {
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [setIsDropdownOpen]);
 
-  const handleBellClick = () => {
-    setIsDropdownOpen(!isDropdownOpen);
-    if (!isDropdownOpen && unreadCount > 0) {
-      markAllAsRead();
-    }
-  };
+  const handleBellClick = () => setIsDropdownOpen(!isDropdownOpen);
 
   const formatTimeAgo = (date: Date): string => {
     const now = new Date();
@@ -34,7 +41,7 @@ export default function NotificationBell() {
     const diffHours = Math.floor(diffMins / 60);
     const diffDays = Math.floor(diffHours / 24);
 
-    if (diffMins < 1) return 'Just now';
+    if (diffMins < 1) return 'just now';
     if (diffMins < 60) return `${diffMins}m ago`;
     if (diffHours < 24) return `${diffHours}h ago`;
     return `${diffDays}d ago`;
@@ -62,16 +69,15 @@ export default function NotificationBell() {
 
       {/* Notification Dropdown */}
       {isDropdownOpen && (
-        <div className="absolute right-0 top-full mt-2 w-80 rounded-xl border border-white/10 panel shadow-xl z-50 max-h-96 overflow-hidden flex flex-col">
+        <div className="absolute right-0 top-full mt-2 w-80 rounded-xl border border-white/10 bg-[#11121b] shadow-xl z-50 max-h-96 overflow-hidden flex flex-col">
           {/* Header */}
           <div className="px-4 py-3 border-b border-white/10">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white">Notifications</h3>
               {notifications.length > 0 && (
                 <button
-                  onClick={() => {
-                    notifications.forEach(n => dismissNotification(n.id));
-                  }}
+                  onClick={dismissAll}
+                  disabled={saving.length > 0}
                   className="text-xs text-neutral-400 hover:text-white transition-colors"
                 >
                   Clear all
@@ -79,6 +85,10 @@ export default function NotificationBell() {
               )}
             </div>
           </div>
+
+          {error && (
+            <p role="alert" className="px-4 py-2 text-xs text-red-400 border-b border-white/10">{error}</p>
+          )}
 
           {/* Notification List */}
           <div className="flex-1 overflow-y-auto">
@@ -115,7 +125,8 @@ export default function NotificationBell() {
                           {notification.messageType}
                         </span>
                         <button
-                          onClick={() => dismissNotification(notification.id)}
+                          onClick={() => answer(notification.id, 'dismissed')}
+                          disabled={saving.includes(notification.id)}
                           className="text-neutral-500 hover:text-neutral-300 transition-colors"
                           aria-label="Dismiss notification"
                         >
@@ -132,13 +143,14 @@ export default function NotificationBell() {
                     </p>
 
                     {/* Action Buttons */}
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       {notification.actions.map((action) => (
                         <button
                           key={action.id}
-                          onClick={() => executeAction(notification.id, action.id)}
-                          className={`focus-ring rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                            action.action === 'move_stage'
+                          onClick={() => answer(notification.id, action.id)}
+                          disabled={saving.includes(notification.id)}
+                          className={`focus-ring rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                            action.primary
                               ? 'bg-[var(--lavender-web)] text-[#0f1018] hover:bg-[var(--lavender-web)]/90'
                               : 'border border-white/20 text-neutral-300 hover:bg-white/5'
                           }`}
@@ -151,10 +163,10 @@ export default function NotificationBell() {
                     {/* Time Stamp */}
                     <div className="flex items-center justify-between mt-3 pt-2 border-t border-white/5">
                       <span className="text-xs text-neutral-500">
-                        {notification.daysSinceCreated} days since outreach
+                        {notification.daysWaiting} day{notification.daysWaiting === 1 ? '' : 's'} since outreach
                       </span>
                       <span className="text-xs text-neutral-500">
-                        {formatTimeAgo(notification.createdAt)}
+                        Due {formatTimeAgo(notification.dueAt)}
                       </span>
                     </div>
                   </div>
