@@ -18,8 +18,8 @@ const GAP = 14;
 const MARGIN = 12;
 const MOBILE_BP = 768;
 const MOBILE_NAV_H = 64;
-// The Outreach Board renders a "Desktop Only" gate below this width (see app/outreach/page.tsx),
-// so its tour steps are meaningless until here — skip them below the board's own breakpoint,
+// The tour's board steps point at the wide drag board (see app/outreach/page.tsx),
+// so they are meaningless below this width — skip them below the board's own breakpoint,
 // not just below the mobile card-layout breakpoint.
 const BOARD_MIN_BP = 1280;
 

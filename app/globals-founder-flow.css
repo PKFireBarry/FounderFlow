@@ -1529,6 +1529,32 @@ select:disabled {
   }
 }
 
+/* Outreach page: the drag board needs a mouse or a wide screen; other screens get a list by stage. */
+.outreach-wide { display: none; }
+
+@media (pointer: fine) and (min-width: 1024px), (min-width: 1280px) {
+  .outreach-wide { display: block; }
+  .outreach-stacked { display: none; }
+}
+
+/* Columns share the width, so five fit on a laptop without cutting off "Sent". */
+.kanban-container.outreach-board { justify-content: flex-start !important; padding: 12px !important; }
+.outreach-board .kanban-board {
+  width: 100% !important;
+  min-width: min-content !important;
+  max-width: 1400px !important;
+  margin: 0 auto !important;
+  gap: 12px !important;
+  grid-template-columns: repeat(4, minmax(195px, 1fr)) !important;
+}
+.outreach-board .kanban-board.columns-5 { grid-template-columns: repeat(5, minmax(195px, 1fr)) !important; }
+.outreach-board .kanban-board.columns-6 { grid-template-columns: repeat(6, minmax(180px, 1fr)) !important; }
+.outreach-board .kanban-col > div:last-child { padding: 8px !important; }
+.outreach-board .kanban-card,
+.kanban-card.board-card-stacked { width: 100% !important; max-width: 100% !important; }
+.kanban-card.board-card-stacked { margin: 0 !important; cursor: default !important; }
+.kanban-card.board-card-stacked:hover { transform: none !important; }
+
 /* Hide Kanban board on mobile portrait devices */
 @media (max-width: 768px) and (orientation: portrait) {
   #kanban-demo {
