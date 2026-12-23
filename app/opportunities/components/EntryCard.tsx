@@ -19,6 +19,10 @@ interface EntryCardProps {
   onOutreach: () => void;
   onSaveState?: () => void;
   dataTour?: string;
+  /** The dashboard draws this same card with its own pieces in these three places. */
+  headerAction?: React.ReactNode;
+  actions?: React.ReactNode;
+  meta?: React.ReactNode;
 }
 
 const CHIP = "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors";
@@ -53,6 +57,7 @@ function Dot({ color, label }: { color: string; label: string }) {
 
 export default function EntryCard({
   founder, isSaved, isSignedIn, anonFreePreview, onSave, onCardClick, onOutreach, onSaveState, dataTour,
+  headerAction, actions, meta,
 }: EntryCardProps) {
   const { company, companyInfo, role, lookingForTags, restCount, companyUrl, rolesUrl, apply_url, linkedinUrl, emailHref, published, isStale } = founder;
 
@@ -119,6 +124,7 @@ export default function EntryCard({
               </div>
             )}
           </div>
+          {headerAction}
         </div>
 
         <div className="min-h-[50px] mt-3">
@@ -213,7 +219,7 @@ export default function EntryCard({
 
         <div className="flex-1" />
 
-        {(isSignedIn || hasApply) && (
+        {actions ?? ((isSignedIn || hasApply) && (
           <div className="card-actions flex justify-center gap-2 py-2">
             {isSignedIn && (
               <>
@@ -252,9 +258,10 @@ export default function EntryCard({
               </a>
             )}
           </div>
-        )}
+        ))}
 
         <div className="border-t border-white/6 pt-3">
+          {meta}
           <div className="flex items-center justify-between text-xs text-neutral-500">
             <div className="flex flex-col" style={isStale ? { color: "#eab308" } : undefined}>
               <span className="text-[9px] font-semibold uppercase tracking-wider mb-0.5">

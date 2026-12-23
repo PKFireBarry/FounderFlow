@@ -12,7 +12,9 @@ import IntegratedOutreachModal from '../components/IntegratedOutreachModal';
 import ProfileEditor from '../components/ProfileEditor';
 import ArchiveTab from '../components/ArchiveTab';
 import ConfirmationModal from '../components/ConfirmationModal';
-import ContactInfoGate from '../components/ContactInfoGate';
+import EntryCard from '../opportunities/components/EntryCard';
+import { ApplyIcon, ChatIcon, LockIcon } from '../opportunities/components/Icons';
+import { externalHref, STALE_AFTER_DAYS, type Founder } from '../opportunities/components/founder';
 import NotificationSettings from '../components/NotificationSettings';
 import { useSubscription } from '../hooks/useSubscription';
 import PaywallModal from '../components/PaywallModal';
@@ -43,6 +45,63 @@ interface UserProfile {
   resumeFilename: string;
 }
 
+const META_LABEL = "text-[9px] font-semibold uppercase tracking-wider text-neutral-500 mb-0.5";
+
+const STAGE_CLASS: Record<string, string> = {
+  sent: 'bg-[#7f8bb3]/20 text-[#7f8bb3]',
+  responded: 'bg-[#b497d6]/20 text-[#b497d6]',
+  in_talks: 'bg-[#c7a8e6]/20 text-[#c7a8e6]',
+  interviewing: 'bg-[#e1e2ef]/20 text-[#e1e2ef]',
+  rejected: 'bg-[#9b4444]/20 text-[#9b4444]',
+  connected: 'bg-[#7fb3a6]/20 text-[#7fb3a6]',
+  ghosted: 'bg-[#8b7f7f]/20 text-[#8b7f7f]',
+};
+
+// Saved rows hold blanks as "n/a" text, and `published` is either a timestamp
+// or the date text the directory card was showing when it was saved.
+function toFounder(job: SavedJob): Founder {
+  const clean = (v?: string) => {
+    const text = (v ?? '').trim();
+    return /^(n\/?a|unknown|unknown company|null|undefined|none)?$/i.test(text) ? null : text;
+  };
+  const valid = (v: string | undefined, context: 'apply_url' | 'linkedin_url' | 'careers_url' | 'company_url') =>
+    v && isValidActionableUrl(v, { context }) ? v : null;
+
+  const published: unknown = job.published;
+  const date = typeof published === 'string'
+    ? new Date(published.split(' • ')[0])
+    : job.published?.toDate?.() ?? null;
+  const publishedDate = date && !isNaN(date.getTime()) ? date : null;
+  const daysOld = publishedDate
+    ? Math.max(0, Math.floor(Date.now() / 86_400_000) - Math.floor(publishedDate.getTime() / 86_400_000))
+    : null;
+
+  const applyUrl = valid(job.apply_url, 'apply_url');
+  const careersUrl = job.url !== job.apply_url ? valid(job.url, 'careers_url') : null;
+  const companyUrl = job.company_url !== job.apply_url && job.company_url !== job.url ? valid(job.company_url, 'company_url') : null;
+  const email = clean(job.email)?.replace(/^mailto:/i, '');
+
+  return {
+    id: job.id,
+    company: clean(job.company),
+    companyDomain: null,
+    companyInfo: clean((job.company_info || '').replace(/^\s*n\/a\b\s*/i, '').replace(/^\((.*)\)$/, '$1')),
+    name: clean(job.name),
+    role: clean(job.role),
+    lookingForTags: (job.looking_for || '').split(/[,;\n]/).map(t => clean(t)).filter((t): t is string => !!t),
+    restCount: 0,
+    companyUrl,
+    rolesUrl: careersUrl,
+    apply_url: applyUrl,
+    linkedinUrl: valid(job.linkedinurl, 'linkedin_url'),
+    emailHref: email && email.includes('@') ? `mailto:${email}` : null,
+    published: publishedDate ? publishedDate.toLocaleDateString() : 'N/A',
+    daysOld,
+    publishedDate,
+    isStale: daysOld !== null && daysOld > STALE_AFTER_DAYS,
+  };
+}
+
 export default function Dashboard() {
   const { isSignedIn, isLoaded, user } = useUser();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
@@ -68,15 +127,6 @@ export default function Dashboard() {
   const tsToMs = (ts?: Timestamp | null): number => {
     if (!ts) return 0;
     return ts.toMillis();
-  };
-
-  // Normalize email display and href
-  const getEmailInfo = (input?: string): { email: string; href: string } | null => {
-    if (!input) return null;
-    let raw = input.trim();
-    if (raw.toLowerCase().startsWith('mailto:')) raw = raw.slice(7);
-    if (!raw.includes('@')) return null;
-    return { email: raw, href: `mailto:${raw}` };
   };
 
   useEffect(() => {
@@ -194,71 +244,6 @@ export default function Dashboard() {
     }
   };
 
-  const getRoleBadgeClass = (role?: string) => {
-    return 'role-badge-founder';
-  };
-
-  const getAvatarInfo = (name?: string, company?: string, companyUrl?: string, url?: string) => {
-    // Try to get favicon from website URL
-    const websiteUrl = companyUrl || url;
-    let faviconUrl = null;
-
-    if (websiteUrl) {
-      const domain = getDomainFromUrl(websiteUrl);
-      if (domain) {
-        faviconUrl = `https://icons.duckduckgo.com/ip3/${domain}.ico`;
-      }
-    }
-
-    // Get initials as fallback
-    let initials = 'UN';
-    if (name) {
-      const parts = name.split(' ');
-      if (parts.length >= 2) {
-        initials = (parts[0][0] + parts[1][0]).toUpperCase();
-      } else {
-        initials = parts[0].slice(0, 2).toUpperCase();
-      }
-    } else if (company) {
-      const parts = company.split(' ');
-      if (parts.length >= 2) {
-        initials = (parts[0][0] + parts[1][0]).toUpperCase();
-      } else {
-        initials = parts[0].slice(0, 2).toUpperCase();
-      }
-    }
-
-    return { faviconUrl, initials, displayName: name || company || 'Unknown' };
-  };
-
-  // Extract a clean domain from various possible inputs (url, bare host, or email)
-  const getDomainFromUrl = (input?: string): string | null => {
-    if (!input) return null;
-    let str = input.trim();
-    // Handle mailto or plain email
-    if (str.toLowerCase().startsWith('mailto:')) {
-      const email = str.slice(7);
-      const parts = email.split('@');
-      return parts[1] ? parts[1].toLowerCase() : null;
-    }
-    if (str.includes('@') && !/^https?:\/\//i.test(str)) {
-      const parts = str.split('@');
-      return parts[1] ? parts[1].toLowerCase() : null;
-    }
-    // Ensure we can parse with URL
-    try {
-      if (!/^https?:\/\//i.test(str)) {
-        str = `https://${str}`;
-      }
-      const u = new URL(str);
-      return u.hostname.replace(/^www\./i, '').toLowerCase();
-    } catch {
-      // Fallback: strip protocol and path
-      const host = str.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
-      return host ? host.toLowerCase() : null;
-    }
-  };
-
   // Fetch outreach records to get the latest stage for each contact
   const [outreachRecords, setOutreachRecords] = useState<any[]>([]);
 
@@ -338,17 +323,6 @@ export default function Dashboard() {
       stageDisplay: stageDisplayNames[latestRecord.stage] || latestRecord.stage,
       messageType: latestRecord.messageType
     };
-  };
-
-  const getTags = (job: SavedJob) => {
-    const tags = [];
-    if (job.looking_for) {
-      // Split by common delimiters and clean up
-      const lookingForItems = job.looking_for.split(/[,;\n]/).map(item => item.trim()).filter(item => item.length > 0);
-      // Add all items (no limit since we have full width now)
-      tags.push(...lookingForItems);
-    }
-    return tags;
   };
 
   const filteredJobs = savedJobs.filter(job => {
@@ -445,7 +419,7 @@ export default function Dashboard() {
       <Navigation />
 
       {/* Tabs */}
-      <div className="mx-auto max-w-7xl px-4 pt-4 sm:pt-6">
+      <div className="mx-auto max-w-7xl 2xl:max-w-[1600px] px-4 pt-4 sm:pt-6">
         <div role="tablist" aria-label="Page sections" className="inline-flex rounded-xl border border-white/10 panel p-1 text-sm">
           <button
             id="tab-contacts-btn"
@@ -512,7 +486,7 @@ export default function Dashboard() {
 
       {/* Contacts Tab */}
       {activeTab === 'contacts' && (
-        <section id="tab-contacts" role="tabpanel" aria-labelledby="tab-contacts-btn" data-tour="tour-saved-contacts" className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
+        <section id="tab-contacts" role="tabpanel" aria-labelledby="tab-contacts-btn" data-tour="tour-saved-contacts" className="mx-auto max-w-7xl 2xl:max-w-[1600px] px-4 py-6 sm:py-8">
           {/* Page title and meta */}
           <div className="mb-4 flex items-center justify-between">
             <h1 className="text-lg sm:text-xl font-semibold text-white">Saved Founder Contacts</h1>
@@ -563,7 +537,7 @@ export default function Dashboard() {
           </div>
 
           {/* Cards grid */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {loading ? (
               [...Array(8)].map((_, i) => (
                 <article key={i} className="rounded-2xl bg-[#11121b] border border-white/10 overflow-hidden animate-pulse">
@@ -603,321 +577,99 @@ export default function Dashboard() {
               </div>
             ) : (
               paginatedJobs.map((job) => {
-                const tags = getTags(job);
+                const founder = toFounder(job);
                 const outreachInfo = getLatestOutreachInfo(job.name || '', job.company || '');
-                const avatarInfo = getAvatarInfo(job.name, job.company, job.company_url, job.url);
-                const roleBadgeClass = getRoleBadgeClass(job.role);
-                // Show only what this contact has; some saved rows hold "n/a" as text.
-                const about = (job.company_info || '').replace(/^\s*n\/a\b\s*/i, '').replace(/^\((.*)\)$/, '$1').trim();
                 const hasApply = !!job.apply_url && isValidActionableUrl(job.apply_url, { context: 'apply_url' });
-                const hasLinkedIn = !!job.linkedinurl && isValidActionableUrl(job.linkedinurl, { context: 'linkedin_url' });
-                const hasCareers = !!job.url && job.url !== job.apply_url && isValidActionableUrl(job.url, { context: 'careers_url' });
-                const hasWebsite = !!job.company_url && job.company_url !== job.apply_url && job.company_url !== job.url && isValidActionableUrl(job.company_url, { context: 'company_url' });
-                const hasContactInfo = hasLinkedIn || !!getEmailInfo(job.email) || hasCareers || hasWebsite;
+                const openOutreach = () => {
+                  if (isPaid) {
+                    setSelectedJobForOutreach(job);
+                    setShowOutreachModal(true);
+                  } else {
+                    setShowPaywall(true);
+                  }
+                };
 
                 return (
-                  <article
+                  <EntryCard
                     key={job.id}
-                    className="rounded-2xl bg-neutral-50 text-neutral-900 shadow-card ring-1 ring-black/10 overflow-hidden dark:bg-[#11121b] dark:text-neutral-100 dark:ring-white/10 cursor-pointer hover:ring-2 hover:ring-[var(--lavender-web)]/30 transition-all"
-                    onClick={() => {
-                      if (isPaid) {
-                        setSelectedJobForOutreach(job);
-                        setShowOutreachModal(true);
-                      } else {
-                        setShowPaywall(true);
-                      }
-                    }}
-                  >
-                    <div className="p-4 h-full min-h-[420px] flex flex-col">
-                      {/* Header with Avatar and Company Info */}
-                      <div className="flex items-start gap-3">
-                        <div className="card-initials flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden flex-shrink-0">
-                          {avatarInfo.faviconUrl ? (
-                            <img
-                              src={avatarInfo.faviconUrl}
-                              alt={`${avatarInfo.displayName} favicon`}
-                              className="w-8 h-8 rounded-sm"
-                              onError={(e) => {
-                                const target = e.currentTarget as HTMLImageElement;
-                                target.style.display = 'none';
-                                const nextElement = target.nextElementSibling as HTMLElement;
-                                if (nextElement) {
-                                  nextElement.style.display = 'block';
-                                }
-                              }}
-                            />
-                          ) : null}
-                          <span
-                            className={`font-semibold ${avatarInfo.faviconUrl ? 'hidden' : 'block'}`}
+                    founder={founder}
+                    isSaved
+                    isSignedIn
+                    anonFreePreview={false}
+                    onSave={() => {}}
+                    onCardClick={openOutreach}
+                    onOutreach={openOutreach}
+                    headerAction={
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setJobToDelete(job);
+                        }}
+                        aria-label="Remove saved contact"
+                        className="focus-ring inline-flex items-center justify-center rounded-lg border border-white/10 p-1.5 text-neutral-500 hover:bg-white/10 hover:text-white flex-shrink-0"
+                      >
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4"><path d="M9 3h6a1 1 0 0 1 1 1v2h4v2h-1v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8H4V6h4V4a1 1 0 0 1 1-1Zm2 5h2v10h-2V8Z" /></svg>
+                      </button>
+                    }
+                    actions={
+                      <div className="flex justify-center gap-2 py-2">
+                        <button
+                          type="button"
+                          data-tour="tour-generate-ai"
+                          onClick={(e) => { e.stopPropagation(); openOutreach(); }}
+                          className="card-action !max-w-none whitespace-nowrap"
+                          style={isPaid
+                            ? { background: 'linear-gradient(90deg, var(--wisteria), var(--lavender-web))', color: '#0f1018' }
+                            : { background: 'rgba(180,151,214,.06)', border: '1px solid rgba(180,151,214,.2)', color: 'var(--wisteria)' }}
+                        >
+                          {isPaid ? <ChatIcon /> : <LockIcon />}
+                          {hasApply ? 'Outreach' : 'Generate Outreach'}
+                        </button>
+                        {hasApply && job.apply_url && (
+                          <a
+                            href={externalHref(job.apply_url)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="card-action !max-w-none"
+                            style={{ background: 'rgba(52,211,153,.1)', border: '1px solid rgba(52,211,153,.25)', color: '#6ee7b7' }}
                           >
-                            {avatarInfo.initials}
-                          </span>
+                            <ApplyIcon className="h-3.5 w-3.5" />
+                            Apply
+                          </a>
+                        )}
+                      </div>
+                    }
+                    meta={
+                      <dl className="mb-2.5 grid grid-cols-2 gap-x-2 gap-y-2 text-xs">
+                        <div>
+                          <dt className={META_LABEL}>Added</dt>
+                          <dd className="text-neutral-400">{job.savedAt && job.savedAt.toDate ? job.savedAt.toDate().toLocaleDateString() : 'Unknown'}</dd>
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <h3 className="text-lg font-semibold text-white mb-1 line-clamp-2 break-words">{job.company}</h3>
-                              {about && (
-                                <div className="text-xs text-neutral-300 mb-1 line-clamp-2">{about}</div>
-                              )}
-                              <div className="text-xs text-neutral-400">
-                                {job.published && job.published.toDate ? (
-                                  <span>{new Date(job.published.toDate()).toLocaleDateString()} • {(() => {
-                                    const now = new Date();
-                                    const published = job.published.toDate();
-                                    const diffMs = now.getTime() - published.getTime();
-                                    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-                                    const diffWeeks = Math.floor(diffDays / 7);
-                                    const diffMonths = Math.floor(diffDays / 30);
-
-                                    if (diffDays < 1) return 'today';
-                                    if (diffDays === 1) return '1 day ago';
-                                    if (diffDays < 7) return `${diffDays} days ago`;
-                                    if (diffWeeks === 1) return '1 week ago';
-                                    if (diffWeeks < 4) return `${diffWeeks} weeks ago`;
-                                    if (diffMonths === 1) return '1 month ago';
-                                    return `${diffMonths} months ago`;
-                                  })()}</span>
-                                ) : null}
-                              </div>
+                        <div className="text-right">
+                          <dt className={META_LABEL}>Last outreach</dt>
+                          <dd className="text-neutral-400">{outreachInfo.lastOutreach}</dd>
+                        </div>
+                        {outreachInfo.stage && (
+                          <>
+                            <div>
+                              <dt className={META_LABEL}>Current stage</dt>
+                              <dd>
+                                <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${STAGE_CLASS[outreachInfo.stage] ?? 'bg-neutral-500/20 text-neutral-400'}`}>
+                                  {outreachInfo.stageDisplay}
+                                </span>
+                              </dd>
                             </div>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setJobToDelete(job);
-                              }}
-                              aria-label="Remove saved contact"
-                              className="focus-ring inline-flex items-center justify-center rounded-lg border border-white/10 p-1.5 text-neutral-400 hover:bg-white/10 hover:text-white flex-shrink-0"
-                            >
-                              <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4"><path d="M9 3h6a1 1 0 0 1 1 1v2h4v2h-1v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8H4V6h4V4a1 1 0 0 1 1-1Zm2 5h2v10h-2V8Z" /></svg>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Contact Name */}
-                      {job.name && (
-                        <div className="mt-3">
-                          <span className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider">Contact</span>
-                          <div className="text-sm font-medium text-neutral-900 dark:text-white break-words mt-1">{job.name}</div>
-                        </div>
-                      )}
-
-                      {/* Role */}
-                      <div className="mt-3">
-                        <span className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider">Role</span>
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {job.role ? (
-                            job.role.split(',').slice(0, 2).map((role, index) => {
-                              const trimmedRole = role.trim();
-                              return (
-                                <span
-                                  key={index}
-                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${roleBadgeClass}`}
-                                >
-                                  {trimmedRole}
-                                </span>
-                              );
-                            })
-                          ) : (
-                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${roleBadgeClass}`}>
-                              Founder
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Contact Info */}
-                      {hasContactInfo && (
-                      <div className="mt-3">
-                        <div className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider mb-1">Contact Info</div>
-                        <div className="flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
-                          {job.linkedinurl && isValidActionableUrl(job.linkedinurl, { context: 'linkedin_url' }) && (
-                            <ContactInfoGate
-                              feature="LinkedIn Profiles"
-                              description="Upgrade to access LinkedIn profiles and generate personalized outreach messages."
-                              fallback={
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setShowPaywall(true);
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded border border-yellow-500/30 bg-yellow-500/10 px-1.5 py-0.5 hover:bg-yellow-500/20 transition-colors text-[10px] text-yellow-400"
-                                >
-                                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                                  </svg>
-                                  LinkedIn
-                                </button>
-                              }
-                            >
-                              <a href={job.linkedinurl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded border border-neutral-200 bg-white px-1.5 py-0.5 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-[10px]" aria-label="LinkedIn profile">
-                                <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-blue-600"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z" /></svg>
-                                LinkedIn
-                              </a>
-                            </ContactInfoGate>
-                          )}
-                          {(() => {
-                            const info = getEmailInfo(job.email);
-                            if (!info) return null;
-                            return (
-                              <ContactInfoGate
-                                feature="Email Addresses"
-                                description="Upgrade to access email addresses and generate personalized outreach messages."
-                                fallback={
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setShowPaywall(true);
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded border border-yellow-500/30 bg-yellow-500/10 px-1.5 py-0.5 hover:bg-yellow-500/20 transition-colors text-[10px] text-yellow-400"
-                                  >
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                                    </svg>
-                                    Email
-                                  </button>
-                                }
-                              >
-                                <a href={info.href} className="inline-flex items-center gap-1 rounded border border-neutral-200 bg-white px-1.5 py-0.5 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-[10px]" aria-label="Email">
-                                  <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-green-600"><path d="M2 6.75A2.75 2.75 0 0 1 4.75 4h14.5A2.75 2.75 0 0 1 22 6.75v10.5A2.75 2.75 0 0 1 19.25 20H4.75A2.75 2.75 0 0 1 2 17.25V6.75Z" /><path d="m4 6 8 6 8-6" opacity=".35" /></svg>
-                                  Email
-                                </a>
-                              </ContactInfoGate>
-                            );
-                          })()}
-                          {/* Roles/Careers URL */}
-                          {job.url && job.url !== job.apply_url && isValidActionableUrl(job.url, { context: 'careers_url' }) && (
-                            <a href={job.url.startsWith('http') ? job.url : `https://${job.url}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded border border-purple-200 bg-purple-50 px-1.5 py-0.5 hover:bg-purple-100 dark:border-purple-500/30 dark:bg-purple-500/10 dark:hover:bg-purple-500/20 transition-colors text-[10px] text-purple-700 dark:text-purple-400" aria-label="Careers">
-                              <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3"><path d="M10 6h4a2 2 0 0 1 2 2v1h-8V8a2 2 0 0 1 2-2Zm-4 5h12a2 2 0 0 1 2 2v6H4v-6a2 2 0 0 1 2-2Z" /></svg>
-                              Careers
-                            </a>
-                          )}
-                          {/* Company Website */}
-                          {job.company_url && job.company_url !== job.apply_url && job.company_url !== job.url && isValidActionableUrl(job.company_url, { context: 'company_url' }) && (() => {
-                            const domain = getDomainFromUrl(job.company_url);
-                            if (!domain) return null;
-                            const href = job.company_url.startsWith('http') ? job.company_url : `https://${job.company_url}`;
-                            return (
-                              <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded border border-neutral-200 bg-white px-1.5 py-0.5 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-[10px]" aria-label="Website">
-                                <img
-                                  src={`https://icons.duckduckgo.com/ip3/${domain}.ico`}
-                                  alt=""
-                                  className="h-3 w-3 rounded-sm"
-                                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/globe.svg'; }}
-                                />
-                                Website
-                              </a>
-                            );
-                          })()}
-                        </div>
-                      </div>
-                      )}
-
-                      {/* Looking For */}
-                      {tags.length > 0 && (
-                        <div className="mt-3">
-                          <div className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider mb-1">Looking for</div>
-                          <div className="flex flex-wrap gap-1">
-                            {tags.slice(0, 3).map((tag, index) => (
-                              <span key={index} className="tag inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] leading-tight">
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Spacer */}
-                      <div className="flex-1 min-h-3"></div>
-
-                      {/* Action footer */}
-                      <div className="border-t border-neutral-200 dark:border-neutral-700 pt-2">
-                        <div className="grid grid-cols-2 gap-1.5 text-xs text-neutral-400 mb-2">
-                          <div className="flex flex-col">
-                            <span className="text-[9px] font-medium uppercase tracking-wider mb-0.5">Added</span>
-                            <span className="text-neutral-600 dark:text-neutral-300">{job.savedAt && job.savedAt.toDate ? new Date(job.savedAt.toDate()).toLocaleDateString() : 'Unknown'}</span>
-                          </div>
-                          <div className="flex flex-col text-right">
-                            <span className="text-[9px] font-medium uppercase tracking-wider mb-0.5">Last Outreach</span>
-                            <span className="text-neutral-600 dark:text-neutral-300">{outreachInfo.lastOutreach}</span>
-                          </div>
-                          {outreachInfo.stage && (
-                            <>
-                              <div className="flex flex-col">
-                                <span className="text-[9px] font-medium uppercase tracking-wider mb-0.5">Current Stage</span>
-                                <div className="flex items-center gap-1">
-                                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${outreachInfo.stage === 'sent' ? 'bg-[#7f8bb3]/20 text-[#7f8bb3]' :
-                                      outreachInfo.stage === 'responded' ? 'bg-[#b497d6]/20 text-[#b497d6]' :
-                                        outreachInfo.stage === 'in_talks' ? 'bg-[#c7a8e6]/20 text-[#c7a8e6]' :
-                                          outreachInfo.stage === 'interviewing' ? 'bg-[#e1e2ef]/20 text-[#e1e2ef]' :
-                                            outreachInfo.stage === 'rejected' ? 'bg-[#9b4444]/20 text-[#9b4444]' :
-                                              outreachInfo.stage === 'connected' ? 'bg-[#7fb3a6]/20 text-[#7fb3a6]' :
-                                                outreachInfo.stage === 'ghosted' ? 'bg-[#8b7f7f]/20 text-[#8b7f7f]' :
-                                                  'bg-neutral-500/20 text-neutral-400'
-                                    }`}>
-                                    {outreachInfo.stageDisplay}
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="flex flex-col text-right">
-                                <span className="text-[9px] font-medium uppercase tracking-wider mb-0.5">Channel</span>
-                                <span className="text-neutral-600 dark:text-neutral-300 capitalize">
-                                  {outreachInfo.messageType === 'email' ? 'Email' : 'LinkedIn'}
-                                </span>
-                              </div>
-                            </>
-                          )}
-                        </div>
-                        <div className={`grid gap-2 ${hasApply ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                          {/* Apply URL button - only show if available and valid */}
-                          {hasApply && job.apply_url && (
-                            <a
-                              href={job.apply_url.startsWith('http') ? job.apply_url : `https://${job.apply_url}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="focus-ring inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm justify-center border border-green-200 bg-green-50 hover:bg-green-100 dark:border-green-500/30 dark:bg-green-500/10 dark:hover:bg-green-500/20 transition-colors text-green-700 dark:text-green-400 font-semibold"
-                              aria-label="Apply"
-                            >
-                              <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
-                                <path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" />
-                              </svg>
-                              Apply
-                            </a>
-                          )}
-                          {/* Generate Outreach button */}
-                          <button
-                            data-tour="tour-generate-ai"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (isPaid) {
-                                setSelectedJobForOutreach(job);
-                                setShowOutreachModal(true);
-                              } else {
-                                setShowPaywall(true);
-                              }
-                            }}
-                            className={`focus-ring inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm justify-center whitespace-nowrap ${isPaid
-                                ? 'btn-primary'
-                                : 'bg-gradient-to-r from-yellow-500/20 to-amber-500/20 hover:from-yellow-500/30 hover:to-amber-500/30 border border-yellow-500/30 text-yellow-400'
-                              }`}
-                          >
-                            {isPaid ? (
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                              </svg>
-                            )}
-                            {hasApply ? 'Outreach' : 'Generate Outreach'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
+                            <div className="text-right">
+                              <dt className={META_LABEL}>Channel</dt>
+                              <dd className="text-neutral-400">{outreachInfo.messageType === 'email' ? 'Email' : 'LinkedIn'}</dd>
+                            </div>
+                          </>
+                        )}
+                      </dl>
+                    }
+                  />
                 );
               })
             )}
