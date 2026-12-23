@@ -8,6 +8,12 @@ const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'"
 const nextConfig: NextConfig = {
   async headers() {
     return [
+      // Crawlers may read the API to render pages, but should not list it in results.
+      { source: '/api/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
+      // Preview builds served from a custom domain stay out of search.
+      ...(process.env.VERCEL_ENV === 'preview'
+        ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]
+        : []),
       {
         source: '/:path*',
         headers: [

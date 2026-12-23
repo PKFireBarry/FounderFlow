@@ -404,7 +404,7 @@ export default function Home() {
 
                 {/* Subheadline */}
                 <p className="mt-6 text-lg text-neutral-400 max-w-xl mx-auto lg:mx-0" style={{ lineHeight: '1.7' }}>
-                  FounderFlow is a directory of {totalFounderCount > 0 ? `${totalFounderCount.toLocaleString()}+` : '3,000+'} early-stage startup founders with real contact info. Skip the job boards. Reach the person who actually does the hiring.
+                  Find startup jobs that never reach the job boards. FounderFlow lists {totalFounderCount > 0 ? `${totalFounderCount.toLocaleString()}+` : '3,000+'} early-stage startup founders with real contact info, so you reach the person who actually does the hiring.
                 </p>
 
                 {/* CTA */}

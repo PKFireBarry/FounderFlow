@@ -6,7 +6,8 @@ export default function StructuredData() {
         "@type": "WebSite",
         "@id": "https://www.founderflow.space/#website",
         "url": "https://www.founderflow.space",
-        "name": "Founder Flow",
+        "name": "FounderFlow",
+        "alternateName": ["Founder Flow", "founderflow.space"],
         "description": "Find and connect with tech startup founders through AI-powered outreach platform",
         "publisher": {
           "@id": "https://www.founderflow.space/#organization"

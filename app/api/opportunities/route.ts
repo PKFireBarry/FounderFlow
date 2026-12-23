@@ -4,6 +4,45 @@ import { db, collection, getDocs, query, orderBy } from '@/lib/firebase/server';
 import { randomUUID } from 'crypto';
 import { ANON_COOKIE_NAME, redactContactInfo, getContactAccess, canSeeContact } from '@/lib/contact-reveal';
 
+// Reading every listing from Firestore on each visit is what made the directory
+// slow to appear. Keep the raw rows for a few minutes per server instance;
+// redaction still happens on every request, for the person asking.
+type Row = { id: string; [key: string]: unknown };
+const ROWS_TTL_MS = 5 * 60 * 1000;
+let rowsMemo: { rows: Row[]; fetchedAt: number } | null = null;
+let rowsInflight: Promise<Row[]> | null = null;
+
+const toMs = (value: unknown): number => {
+  const t = value as { toMillis?: () => number } | string | undefined;
+  if (typeof t === 'string') return Date.parse(t) || 0;
+  return t?.toMillis?.() ?? 0;
+};
+
+async function readRows(): Promise<Row[]> {
+  const snap = await getDocs(query(collection(db, 'entry'), orderBy('published', 'desc')));
+  const rows: Row[] = snap.docs.map((d) => {
+    const createdMs = d.createTime ? d.createTime.toMillis() : undefined;
+    const updatedMs = d.updateTime ? d.updateTime.toMillis() : undefined;
+    return { id: d.id, __createdAtMillis: createdMs, __updatedAtMillis: updatedMs, ...d.data() };
+  });
+  // Newest first by real date: `published` holds both timestamps and strings.
+  const when = (r: Row) => toMs(r.published) || Number(r.__createdAtMillis ?? 0);
+  return rows.sort((a, b) => when(b) - when(a));
+}
+
+async function getRows(): Promise<Row[]> {
+  if (rowsMemo && Date.now() - rowsMemo.fetchedAt <= ROWS_TTL_MS) return rowsMemo.rows;
+  rowsInflight ??= readRows()
+    .then((rows) => {
+      rowsMemo = { rows, fetchedAt: Date.now() };
+      return rows;
+    })
+    .finally(() => {
+      rowsInflight = null;
+    });
+  return rowsInflight;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { userId } = await auth();
@@ -12,16 +51,13 @@ export async function GET(req: NextRequest) {
     // sites and apply links are never redacted.
     const access = await getContactAccess(userId ?? null);
 
-    const entryQuery = query(collection(db, 'entry'), orderBy('published', 'desc'));
-    const snap = await getDocs(entryQuery);
+    // ?first=N sends only the newest N, so the page can show something at once.
+    const first = Math.min(Math.max(Math.trunc(Number(req.nextUrl.searchParams.get('first'))) || 0, 0), 200);
+    const rows = await getRows();
 
-    const entries = snap.docs.map((d) => {
-      const createdMs = d.createTime ? d.createTime.toMillis() : undefined;
-      const updatedMs = d.updateTime ? d.updateTime.toMillis() : undefined;
-
-      const raw = { id: d.id, __createdAtMillis: createdMs, __updatedAtMillis: updatedMs, ...d.data() };
-      return canSeeContact(access, d.id) ? raw : redactContactInfo(raw);
-    });
+    const entries = (first ? rows.slice(0, first) : rows).map((raw) =>
+      canSeeContact(access, raw.id) ? raw : redactContactInfo(raw)
+    );
 
     const res = NextResponse.json({ entries, ...(access.quota ? { revealQuota: access.quota } : {}) });
     // The body depends on who is asking; never let a shared cache keep it.

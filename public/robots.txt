@@ -6,6 +6,11 @@ Sitemap: https://www.founderflow.space/sitemap.xml
 
 # Specific rules
 Disallow: /api
+Allow: /api/opportunities$
+Allow: /api/opportunities?first=
+Allow: /api/newest-hiring$
+Allow: /api/stats$
+Allow: /api/public/latest-founders
 Disallow: /admin
 Disallow: /private
 Disallow: /dashboard
