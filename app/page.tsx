@@ -9,7 +9,7 @@ import StructuredData from './components/StructuredData';
 import Footer from './components/Footer';
 import { clientDb } from '@/lib/firebase/client';
 import { collection, getDocs, query, orderBy, limit, getCountFromServer } from 'firebase/firestore';
-import Benefits from './components/landing/Benefits';
+import HeroVideo from './components/landing/HeroVideo';
 import FAQ from './components/landing/FAQ';
 import { isValidActionableUrl } from '@/lib/url-validation';
 
@@ -362,13 +362,13 @@ export default function Home() {
         </div>
 
         <main className="pointer-events-auto">
-          {/* ==================== HERO — Asymmetric Split ==================== */}
-          <section className="mx-auto max-w-7xl px-4 pt-12 sm:pt-16 lg:pt-20 pb-12 sm:pb-16">
-            <div className="lg:grid lg:gap-12" style={{ gridTemplateColumns: '1.1fr 0.9fr' }}>
-              {/* Left column */}
-              <div className="flex flex-col justify-center text-center lg:text-left">
+          {/* ==================== HERO — headline, then the product video ==================== */}
+          <section className="mx-auto max-w-7xl px-4 pt-8 sm:pt-12 lg:pt-10 pb-12 sm:pb-16">
+            <div>
+              {/* On phones the video sits right after the headline; on wider screens it follows the buttons. */}
+              <div className="flex flex-col items-center text-center">
                 {/* Badge pill */}
-                <div className="flex justify-center lg:justify-start">
+                <div className="flex justify-center">
                   <div
                     className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs pill"
                     style={{ boxShadow: '0 4px 20px rgba(180, 151, 214, 0.2)' }}
@@ -380,23 +380,24 @@ export default function Home() {
 
                 {/* Headline */}
                 <h1
-                  className="mt-8 font-display text-white"
+                  className="mt-6 sm:mt-8 font-display text-white"
                   style={{
                     fontSize: 'clamp(2rem, 5vw, 3.5rem)',
                     lineHeight: '1.12',
                     letterSpacing: '-0.025em',
+                    textWrap: 'balance',
                   }}
                 >
                   Stop applying. Start emailing founders directly.
                 </h1>
 
                 {/* Subheadline */}
-                <p className="mt-6 text-lg text-neutral-400 max-w-xl mx-auto lg:mx-0" style={{ lineHeight: '1.7' }}>
+                <p className="order-1 sm:order-none mt-6 text-lg text-neutral-400 max-w-3xl" style={{ lineHeight: '1.6', textWrap: 'balance' }}>
                   FounderFlow is a directory of {totalFounderCount > 0 ? `${totalFounderCount.toLocaleString()}+` : '3,000+'} early-stage startup founders with real contact info. Skip the job boards. Reach the person who actually does the hiring.
                 </p>
 
                 {/* CTA */}
-                <div className="mt-10 flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
+                <div className="order-1 sm:order-none mt-8 flex flex-col sm:flex-row items-center gap-4 justify-center">
                   {!isSignedIn ? (
                     <>
                       <Link
@@ -421,8 +422,13 @@ export default function Home() {
                   )}
                 </div>
 
+                {/* Product video */}
+                <div className="w-full max-w-5xl mt-8 sm:mt-10">
+                  <HeroVideo />
+                </div>
+
                 {/* Social proof bar */}
-                <div className="mt-6 flex flex-wrap items-center gap-2 justify-center lg:justify-start">
+                <div className="order-1 sm:order-none mt-6 flex flex-wrap items-center gap-2 justify-center">
                   {[
                     'No credit card to start',
                     `${totalFounderCount > 0 ? `${totalFounderCount.toLocaleString()}+` : '3,000+'} founders listed`,
@@ -444,8 +450,8 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Right column — Floating founder card stack */}
-              <div className="hidden lg:flex flex-col items-center justify-center mt-12 lg:mt-0">
+              {/* Floating founder card stack */}
+              <div className="hidden lg:flex flex-col items-center justify-center mt-16">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-neutral-500 mb-5">
                   This week&apos;s founders
                 </p>
@@ -692,11 +698,6 @@ export default function Home() {
               }
             `}</style>
           </section>
-
-          <div className="section-divider" />
-
-          {/* ==================== BENEFITS — Step Flow ==================== */}
-          <Benefits />
 
           <div className="section-divider" />
 
