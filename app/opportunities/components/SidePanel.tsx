@@ -78,7 +78,14 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
   const hasCareers = !!rolesUrl && isValidActionableUrl(rolesUrl);
   const websiteDomain = companyUrl && isValidActionableUrl(companyUrl) ? domainOf(companyUrl) : null;
 
-  const locked = (label: string) =>
+  // Signed-out visitors see the masked teaser, if they spent a preview here.
+  const teaser = (kind: "linkedin" | "email") => {
+    const p = founder.contactPreview;
+    if (!p) return "Sign up free to view";
+    if (kind === "email") return p.email ? `${p.email} · Sign up free for the full address` : "Sign up free to view";
+    return p.hasLinkedIn ? "Profile on file · Sign up free to open it" : "Sign up free to view";
+  };
+  const locked = (label: string, kind: "linkedin" | "email") =>
     isSignedIn ? (
       <button type="button" className="h-full w-full" onClick={() => setShowUpgrade(true)}>
         <LockedLink label={label} hint="Upgrade to view" />
@@ -86,7 +93,7 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
     ) : (
       <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
         <button type="button" className="h-full w-full">
-          <LockedLink label={label} hint="Sign up free to view" />
+          <LockedLink label={label} hint={teaser(kind)} />
         </button>
       </SignInButton>
     );
@@ -94,14 +101,14 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
   const contacts: React.ReactNode[] = [];
   if (hasLinkedIn) contacts.push(
     <div key="linkedin" className="min-w-0">
-      <ContactInfoGate feature="LinkedIn Profiles" bypassGate={anonFreePreview && !isLockedContact(linkedinUrl)} fallback={locked("LinkedIn Profile")}>
+      <ContactInfoGate feature="LinkedIn Profiles" bypassGate={anonFreePreview && !isLockedContact(linkedinUrl)} fallback={locked("LinkedIn Profile", "linkedin")}>
         <ContactLink href={linkedinUrl!} icon={<LinkedInIcon />} label="LinkedIn Profile" detail="Connect professionally" />
       </ContactInfoGate>
     </div>
   );
   if (email) contacts.push(
     <div key="email" className="min-w-0">
-      <ContactInfoGate feature="Email Addresses" bypassGate={anonFreePreview && !isLockedContact(null, email)} fallback={locked("Email Address")}>
+      <ContactInfoGate feature="Email Addresses" bypassGate={anonFreePreview && !isLockedContact(null, email)} fallback={locked("Email Address", "email")}>
         <ContactLink href={email} icon={<MailIcon />} label="Email Address" detail={email.replace("mailto:", "")} />
       </ContactInfoGate>
     </div>

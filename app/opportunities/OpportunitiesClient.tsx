@@ -9,7 +9,6 @@ import Navigation from "../components/Navigation";
 import FounderDetailModal from "../components/FounderDetailModal";
 import IntegratedOutreachModal from "../components/IntegratedOutreachModal";
 import PaywallModal from "../components/PaywallModal";
-import PaywallTestControls from "../components/PaywallTestControls";
 import { useSubscription } from "../hooks/useSubscription";
 import { isValidApplyUrl } from "../../lib/url-validation";
 import { extractRoleKeywords } from "@/lib/entry-helpers";
@@ -323,8 +322,9 @@ export default function EntryPage() {
     run();
   }, [isSignedIn]);
 
-  // Asks the server to unlock one entry's real email/linkedinurl (anonymous
-  // visitors: consumes one of their 3 free reveals/24h, enforced server-side;
+  // Asks the server to unlock one entry's contact info (anonymous visitors:
+  // consumes one of their 3 free previews/24h, enforced server-side, and only
+  // gets a masked teaser;
   // paid users never need this since the bulk fetch already includes real
   // values). No-ops for signed-in-but-unpaid users — they get zero previews.
   const revealContact = useCallback(async (id: string) => {
@@ -332,6 +332,13 @@ export default function EntryPage() {
       const res = await fetch(`/api/opportunities/${id}/reveal`, { method: 'POST' });
       if (!res.ok) return;
       const data = await res.json();
+      if (data.partial) {
+        // Signed-out teaser: masked email domain and whether LinkedIn exists.
+        // The real values never reach the browser.
+        const contactPreview = { email: data.email ?? null, hasLinkedIn: !!data.hasLinkedIn };
+        setItems(prev => prev.map(it => it.id === id ? { ...it, contactPreview } : it));
+        return;
+      }
       setItems(prev => prev.map(it => it.id === id
         ? { ...it, __revealed: chooseLinks({ email: data.email, linkedinurl: data.linkedinurl, url: data.url, company_url: it.company_url }) }
         : it));
@@ -525,6 +532,7 @@ export default function EntryPage() {
       daysOld,
       publishedDate: ms ? new Date(ms) : null,
       isStale: daysOld !== null && daysOld > STALE_AFTER_DAYS,
+      contactPreview: it.contactPreview ?? null,
     };
   }
 

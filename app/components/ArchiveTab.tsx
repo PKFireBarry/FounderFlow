@@ -2,7 +2,7 @@
 
 import { useUser } from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
-import { collection, query, where, getDocs, deleteDoc, doc, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, deleteDoc, doc } from 'firebase/firestore';
 import { clientDb } from '../../lib/firebase/client';
 import { OUTREACH_CHANGED } from '../../lib/followups';
 import ConfirmationModal from './ConfirmationModal';
@@ -44,25 +44,6 @@ export default function ArchiveTab() {
     const loadOutreachRecords = async () => {
       try {
         console.log("🔍 Loading outreach records for user:", user.id);
-        console.log("🔍 User object:", user);
-        
-        // First, let's try to get all documents to see if there are any at all
-        const allDocsQuery = query(collection(clientDb, "outreach_records"));
-        const allSnapshot = await getDocs(allDocsQuery);
-        console.log(`📊 Total outreach records in collection: ${allSnapshot.size}`);
-        
-        if (allSnapshot.size > 0) {
-          console.log("📄 Sample records:");
-          allSnapshot.docs.slice(0, 3).forEach(doc => {
-            const data = doc.data();
-            console.log(`  - ${doc.id}:`, {
-              ownerUserId: data.ownerUserId,
-              founderName: data.founderName,
-              company: data.company,
-              messageType: data.messageType
-            });
-          });
-        }
         
         // Now try the filtered query
         const q = query(

@@ -18,6 +18,9 @@ export type Founder = {
   daysOld: number | null;
   publishedDate: Date | null;
   isStale: boolean;
+  // Signed-out teaser from the reveal endpoint: masked email and whether a
+  // LinkedIn profile exists. Never the real values.
+  contactPreview?: { email: string | null; hasLinkedIn: boolean } | null;
 };
 
 export function savePayload(f: Founder) {
