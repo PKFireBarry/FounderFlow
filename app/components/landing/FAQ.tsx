@@ -16,7 +16,7 @@ function buildFaqs(founderCountDisplay: string): FAQItem[] { return [
   {
     question: 'Is the founder directory really free?',
     answer:
-      `Yes. Anyone can browse all ${founderCountDisplay} founders, see company details, and view public application links without paying anything. Pro unlocks verified emails, LinkedIn profiles, and the outreach tools.`,
+      `Yes. Anyone can browse all ${founderCountDisplay} founders, see company details, and view public application links without paying anything. A free account can also reveal 3 contacts a day (email and LinkedIn). Pro unlocks every verified email and LinkedIn profile, plus the outreach tools.`,
   },
   {
     question: 'How do you verify contact information?',

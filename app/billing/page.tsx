@@ -15,7 +15,7 @@ interface PlanFeature {
 
 const planFeatures: PlanFeature[] = [
   { name: "Browse opportunities", free: true, pro: true },
-  { name: "LinkedIn profiles & email addresses", free: false, pro: true, highlight: true },
+  { name: "LinkedIn profiles & email addresses", free: "3 a day", pro: true, highlight: true },
   { name: "AI outreach generation with context settings", free: false, pro: true, highlight: true },
   { name: "Outreach tracking & kanban boards", free: false, pro: true, highlight: true },
   { name: "Message archive", free: false, pro: true },
@@ -360,10 +360,10 @@ export default function BillingPage() {
                   <span className="text-[#ccceda]">Basic company information</span>
                 </div>
                 <div className="flex items-center gap-3 py-3 text-[15px]">
-                  <svg className="w-4 h-4 text-neutral-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
-                  <span className="text-neutral-400">No LinkedIn or email access</span>
+                  <span className="text-[#ccceda]">3 contact reveals a day (LinkedIn & email)</span>
                 </div>
                 <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-neutral-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
