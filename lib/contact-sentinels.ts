@@ -11,3 +11,28 @@ export function isLockedContact(linkedinUrl?: string | null, emailHref?: string 
   const email = (emailHref ?? '').replace(/^mailto:/i, '').trim().toLowerCase();
   return email === EMAIL_SENTINEL || (linkedinUrl ?? '').trim() === LINKEDIN_SENTINEL;
 }
+
+// A saved contact is a copy of a listing. One saved while the listing was still
+// locked holds the placeholders, so swap in the listing's real values, and drop
+// the placeholder where the listing no longer has a value.
+export function fillLockedFields(
+  saved: Record<string, unknown>,
+  entry: Record<string, unknown>,
+  links: { linkedinUrl: string | null; emailHref: string | null },
+): Record<string, unknown> {
+  const filled = { ...saved };
+  for (const [key, value] of Object.entries(saved)) {
+    if (typeof value !== 'string' || !isLockedContact(value, value)) continue;
+    const real =
+      key === 'linkedinurl' ? links.linkedinUrl
+      : key === 'email' ? links.emailHref?.replace(/^mailto:/i, '')
+      : entry[key];
+    if (typeof real === 'string' && real && !isLockedContact(real, real)) filled[key] = real;
+    else delete filled[key];
+  }
+  return filled;
+}
+
+export function hasLockedField(saved: Record<string, unknown>): boolean {
+  return Object.values(saved).some((v) => typeof v === 'string' && isLockedContact(v, v));
+}

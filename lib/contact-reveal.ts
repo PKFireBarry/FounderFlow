@@ -2,7 +2,14 @@ import 'server-only';
 import { db, doc, getDoc, setDoc, Timestamp, adminDb, type DocumentReference } from '@/lib/firebase/server';
 import { createHash } from 'crypto';
 import { chooseLinks, cleanEmail, asHttpUrl, canonicalizeUrl } from './entry-links';
-import { EMAIL_SENTINEL, LINKEDIN_SENTINEL, FREE_REVEAL_LIMIT, REVEAL_WINDOW_MS } from './contact-sentinels';
+import {
+  EMAIL_SENTINEL,
+  LINKEDIN_SENTINEL,
+  FREE_REVEAL_LIMIT,
+  REVEAL_WINDOW_MS,
+  fillLockedFields,
+  hasLockedField,
+} from './contact-sentinels';
 
 // Sentinel values swapped in for real email/linkedinurl fields before an
 // entry is sent to a caller who isn't entitled to see them. They're
@@ -77,6 +84,31 @@ export function canSeeContact(access: ContactAccess, entryIds: string | string[]
   if (access.paid) return true;
   const ids = Array.isArray(entryIds) ? entryIds : [entryIds];
   return ids.some((id) => access.unlocked.has(id));
+}
+
+/**
+ * A contact saved while it was locked was stored with placeholders, and stays
+ * that way after the account upgrades. Returns the saved documents with the
+ * real values filled in for every contact the caller may see now. Nothing is
+ * written back.
+ */
+export async function unlockSavedContacts<T extends { data: Record<string, unknown> }>(
+  userId: string,
+  saved: T[]
+): Promise<T[]> {
+  if (!saved.some((s) => hasLockedField(s.data))) return saved;
+  const access = await getContactAccess(userId);
+  return Promise.all(
+    saved.map(async (s) => {
+      const { jobId } = s.data;
+      // jobId was written by the browser, so check it before using it as a path.
+      if (!hasLockedField(s.data) || typeof jobId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(jobId)) return s;
+      if (!canSeeContact(access, jobId)) return s;
+      const snap = await getDoc(doc(db, 'entry', jobId));
+      const entry = snap.exists() ? snap.data() : {};
+      return { ...s, data: fillLockedFields(s.data, entry, chooseLinks(entry)) };
+    })
+  );
 }
 
 /**
