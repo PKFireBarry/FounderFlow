@@ -123,6 +123,11 @@ h1 {
   line-height: 1.2 !important;
 }
 
+/* The sign-in and sign-up cards are white, so the white h1 rule above hid their titles. */
+h1.cl-headerTitle {
+  color: #111827 !important;
+}
+
 h2 {
   font-weight: 700 !important;
   letter-spacing: -0.02em !important;

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { SignInButton, useUser } from "@clerk/nextjs";
+import { SignUpButton, useUser } from "@clerk/nextjs";
 import ContactInfoGate from "../../components/ContactInfoGate";
 import PaywallModal from "../../components/PaywallModal";
 import { useSubscription } from "../../hooks/useSubscription";
@@ -91,11 +91,11 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
   const locked = (label: string, kind: "linkedin" | "email") => {
     if (!isSignedIn) {
       return (
-        <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
+        <SignUpButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
           <button type="button" className="h-full w-full">
             <LockedLink label={label} hint={teaser(kind)} />
           </button>
-        </SignInButton>
+        </SignUpButton>
       );
     }
     if (freeReveal && freeReveal.remaining > 0) {
@@ -225,9 +225,9 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
 
       <div className="flex flex-shrink-0 flex-wrap gap-2.5 border-t border-white/6 p-4 [@container(max-height:520px)]:p-2">
         {!isSignedIn ? (
-          <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
+          <SignUpButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
             <button type="button" className={CTA} style={CTA_STYLE}><ChatIcon className="w-4 h-4" />Sign up free to generate outreach</button>
-          </SignInButton>
+          </SignUpButton>
         ) : (
           <>
             <button type="button" onClick={isPaid ? onOutreach : () => setShowUpgrade(true)} className={CTA} style={CTA_STYLE}>
