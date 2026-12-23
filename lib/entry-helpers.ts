@@ -60,6 +60,12 @@ const STOP_WORDS = new Set([
   "own", "ideas", "venture", "enterprise", "revenue",
   "build", "talent", "focus", "representative", "specialist",
   "relations", "projects", "events",
+  // fragments that are not roles on their own
+  "including", "include", "includes", "dozens", "most", "former", "nearly",
+  "hire", "hires", "create", "special", "teams", "departments", "various",
+  "multiple", "several", "remote", "startup", "part-time", "full-time",
+  "chief", "officer", "operating", "equity", "private", "residence",
+  "generation", "demand", "media", "success", "office", "web", "smb", "field",
 ]);
 
 // ── Canonical alias map: normalise plurals, abbreviations, variants ─────
@@ -99,6 +105,8 @@ const CANONICAL_MAP = new Map<string, string>([
   ["co-founders", "Co Founder"],
   ["management", "Manager"],
   ["biz", "Business"],
+  ["sdr", "SDR"], ["sdrs", "SDR"], ["bdr", "BDR"], ["bdrs", "BDR"],
+  ["fde", "Forward Deployed Engineer"], ["fdes", "Forward Deployed Engineer"],
 ]);
 
 // ── Known multi-word role phrases (checked first, case-insensitive) ─────
@@ -133,11 +141,16 @@ const KNOWN_PHRASES: string[] = [
   "general manager",
   "go to market", "go-to-market", "gtm",
   "supply chain",
+  "account executive", "executive assistant", "demand generation",
+  "chief operating officer", "chief technology officer", "chief marketing officer",
+  "chief product officer", "chief revenue officer", "office manager",
+  "entrepreneur in residence", "private equity", "forward deployed engineer",
+  "sales development representative", "business development representative",
 ];
 
 // Pre-compile phrase patterns for performance
 const PHRASE_PATTERNS = KNOWN_PHRASES.map((phrase) => ({
-  pattern: new RegExp(`\\b${phrase.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&").replace(/-/g, "[\\s-]?")}\\b`, "gi"),
+  pattern: new RegExp(`\\b${phrase.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&").replace(/-/g, "[\\s-]?")}s?\\b`, "gi"),
   label: phrase
     .replace(/[-/]/g, " ")
     .replace(/\s+/g, " ")
@@ -168,7 +181,8 @@ export function extractRoleKeywords(value: any): string[] {
     } else {
       normalized = lower
         .split(/[\s]+/)
-        .map((w) => {
+        .map((w, i) => {
+          if (i > 0 && (w === "of" || w === "in")) return w;
           if (["cto", "ceo", "cfo", "coo", "cmo", "cpo", "cro", "vp", "pm", "qa", "ai", "ml", "ui", "ux", "gtm", "seo", "sre"].includes(w)) {
             return w.toUpperCase();
           }

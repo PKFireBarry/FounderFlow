@@ -416,7 +416,7 @@ const getCachedRecords = unstable_cache(
     records.sort((a, b) => a.displayName.localeCompare(b.displayName));
     return records;
   },
-  ['companies-records-v4'],
+  ['companies-records-v5'],
   { revalidate: 3600, tags: ['companies'] }
 );
 
@@ -427,7 +427,7 @@ const getCachedCards = unstable_cache(
     return Array.from(index, ([slug, slugEntries]) => buildCompanyCard(slug, slugEntries))
       .sort((a, b) => a.name.localeCompare(b.name));
   },
-  ['company-cards-v2'],
+  ['company-cards-v3'],
   { revalidate: 3600, tags: ['companies'] }
 );
 
