@@ -203,7 +203,7 @@ function buildCompanyCard(slug: string, entries: EntryRecord[]): CompanyCardWith
   const wants = new Map<string, string>();
   for (const { entry, day } of newestFirst) {
     if (isNA(entry.looking_for)) continue;
-    for (const want of String(entry.looking_for).split(/[,;\n]+/).map(w => w.trim()).filter(w => w && !isNA(w))) {
+    for (const want of String(entry.looking_for).split(/[,;\n]+|\s+and\s+an?\s+/i).map(w => w.trim()).filter(w => w && !isNA(w))) {
       if (!wants.has(want.toLowerCase())) wants.set(want.toLowerCase(), want);
     }
     for (const type of matchCategories(ROLE_TYPES, entry.looking_for)) {
@@ -427,7 +427,7 @@ const getCachedCards = unstable_cache(
     return Array.from(index, ([slug, slugEntries]) => buildCompanyCard(slug, slugEntries))
       .sort((a, b) => a.name.localeCompare(b.name));
   },
-  ['company-cards-v3'],
+  ['company-cards-v4'],
   { revalidate: 3600, tags: ['companies'] }
 );
 

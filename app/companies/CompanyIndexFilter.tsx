@@ -141,7 +141,7 @@ export default function CompanyIndexFilter({ companies, today: serverToday }: Pr
     <div className="xl:grid xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start xl:gap-6">
       <section
         aria-label="Filter companies"
-        className="mb-6 rounded-2xl p-3 sm:p-4 xl:sticky xl:top-20 xl:mb-0 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto"
+        className="mb-6 rounded-2xl p-3 sm:p-4 xl:sticky xl:top-20 xl:mb-0 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:[scrollbar-width:thin]"
         style={{ border: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.03)' }}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -153,7 +153,7 @@ export default function CompanyIndexFilter({ companies, today: serverToday }: Pr
             <input
               type="search"
               aria-label="Search companies"
-              placeholder="Search by name, what they do, or role…"
+              placeholder="Search companies or roles"
               value={view.query}
               onChange={(e) => change({ query: e.target.value })}
               className="w-full"
