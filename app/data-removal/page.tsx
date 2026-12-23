@@ -16,5 +16,10 @@ export const metadata: Metadata = {
 };
 
 export default function DataRemovalPage() {
-  return <DataRemovalForm />;
+  // The wrapper class carries the page's wide-screen layout (see globals-founder-flow.css).
+  return (
+    <div className="data-removal-page">
+      <DataRemovalForm />
+    </div>
+  );
 }

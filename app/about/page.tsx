@@ -19,15 +19,15 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-neutral-300">
+    <div className="min-h-screen text-neutral-300">
       <StructuredData />
       <Navigation />
-      <div className="mx-auto max-w-3xl px-6 py-20">
-        <h1 className="text-3xl font-bold text-white mb-2">About FounderFlow</h1>
-        <p className="text-sm text-neutral-500 mb-12">Who&apos;s behind this, and why it exists.</p>
+      <main className="mx-auto max-w-7xl px-4 pt-10 pb-12 sm:pt-14">
+        <h1 className="text-3xl sm:text-4xl font-bold text-white mb-2">About FounderFlow</h1>
+        <p className="text-base text-neutral-400 mb-8 lg:mb-10">Who&apos;s behind this, and why it exists.</p>
 
-        <div className="space-y-8 text-sm leading-relaxed">
-          <section>
+        <div className="reading-body grid gap-4 sm:gap-6 lg:grid-cols-5">
+          <section className="rounded-2xl border border-white/10 bg-[#11121b] p-5 sm:p-8 lg:col-span-2">
             <h2 className="text-lg font-semibold text-white mb-3">Who runs this</h2>
             <p>
               FounderFlow is built and operated by me, Darion George, as a sole proprietorship —
@@ -36,7 +36,7 @@ export default function AboutPage() {
             </p>
           </section>
 
-          <section>
+          <section className="rounded-2xl border border-white/10 bg-[#11121b] p-5 sm:p-8 lg:col-span-3">
             <h2 className="text-lg font-semibold text-white mb-3">Why FounderFlow exists</h2>
             <p>
               Most job search advice assumes you&apos;ll find your next role through a posted
@@ -48,7 +48,7 @@ export default function AboutPage() {
             </p>
           </section>
 
-          <section>
+          <section className="rounded-2xl border border-white/10 bg-[#11121b] p-5 sm:p-8 lg:col-span-3">
             <h2 className="text-lg font-semibold text-white mb-3">How the directory is built</h2>
             <p>
               Records are compiled from publicly available information — company sites, team pages,
@@ -65,7 +65,7 @@ export default function AboutPage() {
             </p>
           </section>
 
-          <section>
+          <section className="rounded-2xl border border-white/10 bg-[#11121b] p-5 sm:p-8 lg:col-span-2">
             <h2 className="text-lg font-semibold text-white mb-3">The official FounderFlow site</h2>
             <p>
               This site, founderflow.space, is the only official home of FounderFlow. Other
@@ -76,7 +76,7 @@ export default function AboutPage() {
             </p>
           </section>
 
-          <section>
+          <section className="rounded-2xl border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 p-5 sm:p-8 lg:col-span-5">
             <h2 className="text-lg font-semibold text-white mb-3">Get in touch</h2>
             <p>
               Questions, feedback, or something looks wrong? Reach me directly at{' '}
@@ -86,7 +86,7 @@ export default function AboutPage() {
             </p>
           </section>
         </div>
-      </div>
+      </main>
       <Footer />
     </div>
   );

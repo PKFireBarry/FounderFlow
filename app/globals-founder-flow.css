@@ -1943,3 +1943,88 @@ select:disabled {
 .list-row { border-left: 2px solid transparent; border-bottom: 1px solid rgba(255,255,255,.04); }
 .list-row:hover { background: rgba(255,255,255,.035); border-left-color: var(--wisteria); }
 .list-row.is-selected { background: rgba(180,151,214,.12); border-left-color: var(--wisteria); }
+
+
+/* === READING PAGES: terms, privacy, blog article, about, data removal ===
+   Written here because the global `p { line-height: 1.5 !important }` above
+   beats utility classes, and four pages share the same layout. */
+.reading-layout { display: grid; gap: 1.5rem; }
+.reading-body { min-width: 0; font-size: 1rem; }
+.reading-body p,
+.reading-body li { line-height: 1.75 !important; color: #d4d6e1; }
+.reading-body ul { list-style: disc outside; padding-left: 1.25rem; }
+.reading-body .font-medium { color: #fff; }
+.reading-body li::marker { color: var(--wisteria); }
+.reading-body a { color: #fff; text-decoration-color: var(--wisteria); }
+.reading-body a:hover { color: var(--lavender-web); }
+.reading-lead { max-width: 52rem; padding-bottom: 2rem; }
+.reading-lead p { font-size: 1.125rem; }
+.reading-section {
+  max-width: 44rem;
+  padding: 1.75rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  scroll-margin-top: 5rem;
+}
+.reading-section:target > h2 { color: var(--lavender-web) !important; }
+
+.reading-toc a {
+  display: block;
+  padding: 0.4rem 0.75rem;
+  border-left: 2px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: #9ba0b5;
+  transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
+}
+.reading-toc a:hover,
+.reading-toc a:focus-visible {
+  color: #fff;
+  border-left-color: var(--wisteria);
+  background: rgba(180, 151, 214, 0.08);
+}
+
+@media (min-width: 1024px) {
+  .reading-layout { grid-template-columns: 13.5rem minmax(0, 1fr); gap: 3rem; }
+  .reading-toc { position: sticky; top: 6rem; align-self: start; max-height: calc(100vh - 8rem); overflow-y: auto; }
+}
+
+/* Wide screens: section title on the left, its text on the right. */
+@media (min-width: 1280px) {
+  .reading-section {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 44rem);
+    column-gap: 2.5rem;
+    max-width: none;
+    padding: 2.25rem 0;
+  }
+  .reading-section > h2 { grid-column: 1; grid-row: 1 / span 5; }
+  .reading-section > :not(h2) { grid-column: 2; }
+}
+
+/* Data removal: the form sits in a card, beside the explanation on wide screens. */
+.data-removal-page > div { display: flex; flex-direction: column; background: transparent; }
+.data-removal-page > div > div:has(> form) { flex: 1; width: 100%; max-width: 80rem; padding: 2.5rem 1rem 4rem; }
+.data-removal-page > div > div > p { line-height: 1.75 !important; }
+.data-removal-page > div > div > h1 + p { font-size: 1rem; color: #d4d6e1; }
+.data-removal-page > div > div > form {
+  padding: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: #11121b;
+}
+@media (min-width: 640px) {
+  .data-removal-page > div > div > form { padding: 2rem; }
+}
+@media (min-width: 1024px) {
+  .data-removal-page > div > div:has(> form) {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 4rem;
+    padding-top: 4rem;
+  }
+  .data-removal-page > div > div > h1,
+  .data-removal-page > div > div > p { grid-column: 1; }
+  .data-removal-page > div > div > form { grid-column: 2; grid-row: 1 / span 3; align-self: start; }
+  .data-removal-page > div > div > form + p { margin-top: 0; }
+}

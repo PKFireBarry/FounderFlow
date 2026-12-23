@@ -25,6 +25,7 @@ export default function BillingPage() {
   const { isSignedIn, isLoaded } = useUser();
   const { isPaid, plan, expiresAt, isTrial, trialDaysRemaining, refresh } = useSubscription();
   const [billingLoading, setBillingLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Handle URL parameters for success/cancel messages
@@ -53,6 +54,24 @@ export default function BillingPage() {
       month: 'long',
       day: 'numeric'
     }).format(date);
+  };
+
+  // Stripe calls the billing interval "month" or "year"; older records say "monthly" or "yearly".
+  const planName = plan === 'month' || plan === 'monthly'
+    ? 'Monthly'
+    : plan === 'year' || plan === 'yearly'
+      ? 'Yearly'
+      : plan
+        ? `${plan.charAt(0).toUpperCase()}${plan.slice(1)}`
+        : 'Pro';
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const handleSubscribe = async () => {
@@ -158,10 +177,10 @@ export default function BillingPage() {
     }}>
       <Navigation />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
+      <main className="mx-auto max-w-7xl 2xl:max-w-[1600px] px-4 py-6 sm:px-6 sm:py-10">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-2xl font-semibold text-white mb-2">Billing & Subscription</h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold text-white mb-2">Billing & Subscription</h1>
           <p className="text-[#ccceda]">Manage your subscription and view pricing plans</p>
         </div>
 
@@ -184,6 +203,7 @@ export default function BillingPage() {
               <span className="font-medium">{message.text}</span>
               <button
                 onClick={() => setMessage(null)}
+                aria-label="Dismiss message"
                 className="ml-auto text-current opacity-70 hover:opacity-100"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -225,13 +245,15 @@ export default function BillingPage() {
           </div>
         )}
 
+        {/* Status beside the plans on wide screens, above them on smaller ones */}
+        <div className="grid gap-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,5fr)] xl:gap-10">
         {/* Current Subscription Status */}
-        <section className="mb-8">
-          <div className="rounded-2xl border border-white/10 panel p-6">
-            <div className="flex items-start justify-between mb-6">
+        <section className="flex flex-col">
+          <h2 className="text-lg font-semibold text-white mb-4">Current Plan</h2>
+          <div className="flex flex-1 flex-col rounded-2xl border border-white/10 panel p-5 sm:p-6">
+            <div className="flex flex-col sm:flex-row xl:flex-col items-start sm:items-center xl:items-start justify-between gap-4 mb-6">
               <div>
-                <h2 className="text-lg font-semibold text-white mb-2">Current Plan</h2>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold ${isPaid
                     ? isTrial
                       ? 'bg-[var(--wisteria)]/20 text-[var(--wisteria)] border border-[var(--wisteria)]/30'
@@ -242,7 +264,7 @@ export default function BillingPage() {
                   </span>
                   {isPaid && !isTrial && (
                     <span className="text-sm text-[#ccceda]">
-                      {plan === 'yearly' ? 'Yearly Billing' : 'Monthly Billing'}
+                      {planName === 'Yearly' ? 'Yearly Billing' : 'Monthly Billing'}
                     </span>
                   )}
                   {isTrial && (
@@ -253,13 +275,13 @@ export default function BillingPage() {
                 </div>
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <button
-                  onClick={refresh}
-                  disabled={billingLoading}
+                  onClick={handleRefresh}
+                  disabled={billingLoading || refreshing}
                   className="btn-ghost px-4 py-2 text-sm rounded-lg disabled:opacity-50"
                 >
-                  Refresh Status
+                  {refreshing ? 'Refreshing...' : 'Refresh Status'}
                 </button>
                 {isPaid && !isTrial && (
                   <button
@@ -273,27 +295,27 @@ export default function BillingPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-lg border border-white/10 bg-[#141522] p-4">
+            <div className="grid flex-1 grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-3 sm:gap-4">
+              <div className="flex flex-col justify-center rounded-xl border border-white/10 bg-[#141522] p-4 sm:p-5">
                 <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">Status</div>
-                <div className="text-white font-medium">
+                <div className="text-lg text-white font-semibold">
                   {isPaid ? (isTrial ? 'Trial Active' : 'Active') : 'Free Tier'}
                 </div>
               </div>
 
-              <div className="rounded-lg border border-white/10 bg-[#141522] p-4">
+              <div className="flex flex-col justify-center rounded-xl border border-white/10 bg-[#141522] p-4 sm:p-5">
                 <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">
                   {isPaid ? (isTrial ? 'Trial Ends' : 'Renewal Date') : 'Upgrade Available'}
                 </div>
-                <div className="text-white font-medium">
+                <div className="text-lg text-white font-semibold">
                   {isPaid ? formatDate(expiresAt) : 'Unlock all features'}
                 </div>
               </div>
 
-              <div className="rounded-lg border border-white/10 bg-[#141522] p-4">
+              <div className="flex flex-col justify-center rounded-xl border border-white/10 bg-[#141522] p-4 sm:p-5">
                 <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">Plan</div>
-                <div className="text-white font-medium">
-                  {isPaid ? (isTrial ? 'Pro Trial' : `${plan?.charAt(0).toUpperCase()}${plan?.slice(1)} Plan`) : 'Free Plan'}
+                <div className="text-lg text-white font-semibold">
+                  {isPaid ? (isTrial ? 'Pro Trial' : `${planName} Plan`) : 'Free Plan'}
                 </div>
               </div>
             </div>
@@ -301,16 +323,16 @@ export default function BillingPage() {
         </section>
 
         {/* Pricing Plans */}
-        <section className="mb-8">
-          <h2 className="text-lg font-semibold text-white mb-6">Choose Your Plan</h2>
+        <section className="flex flex-col">
+          <h2 className="text-lg font-semibold text-white mb-4">Choose Your Plan</h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid flex-1 grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             {/* Free Plan */}
-            <div className="rounded-2xl border border-white/10 panel p-6 h-[520px] flex flex-col">
+            <div className="rounded-2xl border border-white/10 panel p-5 sm:p-8 flex flex-col">
               <div className="mb-6">
                 <h3 className="text-xl font-semibold text-white mb-2">Free</h3>
                 <div className="flex items-baseline gap-1 mb-3">
-                  <span className="text-3xl font-bold text-white">$0</span>
+                  <span className="text-4xl sm:text-5xl font-bold text-white">$0</span>
                   <span className="text-[#ccceda]">/month</span>
                 </div>
                 <p className="text-[#ccceda] text-sm">
@@ -318,42 +340,42 @@ export default function BillingPage() {
                 </p>
               </div>
 
-              <div className="space-y-3 flex-1">
-                <div className="flex items-center gap-2 text-sm">
+              <div className="flex-1 divide-y divide-white/5 border-t border-white/10">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span className="text-[#ccceda]">Browse unlimited opportunities</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span className="text-[#ccceda]">Save to opportunities dashboard</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span className="text-[#ccceda]">Basic company information</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm opacity-50">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-neutral-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                  <span className="text-neutral-500">No LinkedIn or email access</span>
+                  <span className="text-neutral-400">No LinkedIn or email access</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm opacity-50">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-neutral-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                  <span className="text-neutral-500">No AI outreach generation</span>
+                  <span className="text-neutral-400">No AI outreach generation</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm opacity-50">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-neutral-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                  <span className="text-neutral-500">No outreach tracking boards</span>
+                  <span className="text-neutral-400">No outreach tracking boards</span>
                 </div>
               </div>
 
@@ -365,7 +387,7 @@ export default function BillingPage() {
                 }}
                 disabled={!isPaid || billingLoading}
                 className={`w-full rounded-lg px-4 py-3 text-sm font-semibold transition-colors mt-6 ${!isPaid
-                  ? 'bg-neutral-600 text-neutral-400 cursor-not-allowed'
+                  ? 'border border-white/10 bg-white/5 text-neutral-400 cursor-not-allowed'
                   : 'btn-ghost hover:bg-white/10 disabled:opacity-50'
                   }`}
               >
@@ -374,9 +396,8 @@ export default function BillingPage() {
             </div>
 
             {/* Pro Plan */}
-            <div className="rounded-2xl border-2 panel p-6 h-[520px] flex flex-col relative overflow-hidden" style={{
-              borderColor: 'var(--wisteria)',
-              background: 'rgba(180,151,214,.08)'
+            <div className="rounded-2xl border-2! border-[var(--wisteria)]! bg-[var(--wisteria)]/10! panel p-5 sm:p-8 flex flex-col relative overflow-hidden" style={{
+              boxShadow: 'var(--shadow-glow-wisteria)'
             }}>
               <div className="absolute top-0 right-0 bg-gradient-to-r from-[var(--wisteria)] to-[var(--lavender-web)] text-[#0f1018] px-3 py-1 text-xs font-semibold rounded-bl-lg">
                 RECOMMENDED
@@ -385,7 +406,7 @@ export default function BillingPage() {
               <div className="mb-6">
                 <h3 className="text-xl font-semibold text-white mb-2">Pro</h3>
                 <div className="flex items-baseline gap-1 mb-3">
-                  <span className="text-3xl font-bold text-white">$3</span>
+                  <span className="text-4xl sm:text-5xl font-bold text-white">$3</span>
                   <span className="text-[#ccceda]">/month</span>
                 </div>
                 <p className="text-[#ccceda] text-sm">
@@ -393,38 +414,38 @@ export default function BillingPage() {
                 </p>
               </div>
 
-              <div className="space-y-3 flex-1">
-                <div className="flex items-center gap-2 text-sm">
+              <div className="flex-1 divide-y divide-white/5 border-t border-white/10">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span className="text-[#ccceda]">Everything in Free</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span className="text-[#ccceda]">LinkedIn profiles & email addresses</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span className="text-[#ccceda]">AI outreach generation with context</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span className="text-[#ccceda]">Outreach tracking & kanban boards</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span className="text-[#ccceda]">Complete message archive</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-3 py-3 text-[15px]">
                   <svg className="w-4 h-4 text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
@@ -436,7 +457,7 @@ export default function BillingPage() {
                 onClick={handleSubscribe}
                 disabled={billingLoading || isPaid}
                 className={`w-full rounded-lg px-4 py-3 text-sm font-semibold mt-6 ${isPaid
-                  ? 'bg-neutral-600 text-neutral-400 cursor-not-allowed'
+                  ? 'border border-white/10 bg-white/5 text-neutral-400 cursor-not-allowed'
                   : 'btn-primary'
                   }`}
               >
@@ -445,9 +466,7 @@ export default function BillingPage() {
             </div>
           </div>
         </section>
-
-        {/* Feature Comparison */}
-
+        </div>
       </main>
     </div>
   );

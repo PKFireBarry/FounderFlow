@@ -5,14 +5,15 @@ import { EntryRecord, ContactRecord } from '../../../lib/companies';
 import { isNA } from '../../../lib/entry-helpers';
 import ContactInfoGate from '../../components/ContactInfoGate';
 import IntegratedOutreachModal from '../../components/IntegratedOutreachModal';
+import { FreshBadge, useToday } from '../Freshness';
+import { HIRING_NOW_DAYS, dayOf, formatDay, isRecent } from '../dates';
 
 interface Props {
   entries: EntryRecord[];
   contacts: ContactRecord[];
-  recentEntries: EntryRecord[];
-  olderEntries: EntryRecord[];
   companyDisplayName: string;
   companyInfo: string;
+  today: number;
 }
 
 interface OutreachTarget {
@@ -20,27 +21,25 @@ interface OutreachTarget {
 }
 
 export default function CompanyPageTabs({
-  recentEntries,
-  olderEntries,
+  entries,
   contacts,
   companyDisplayName,
   companyInfo,
+  today,
 }: Props) {
   const [tab, setTab] = useState<'roles' | 'contacts'>('roles');
   const [outreachTarget, setOutreachTarget] = useState<OutreachTarget | null>(null);
 
-  const totalRoles = recentEntries.length + olderEntries.length;
-
   return (
     <>
       {/* Tab bar */}
-      <div className="flex gap-0" style={{ borderBottom: '1px solid rgba(255,255,255,.08)', marginBottom: '1.5rem' }}>
-        <TabBtn label="Roles" count={totalRoles} active={tab === 'roles'} onClick={() => setTab('roles')} />
+      <div role="tablist" className="mb-5 flex" style={{ borderBottom: '1px solid rgba(255,255,255,.08)' }}>
+        <TabBtn label="Roles" count={entries.length} active={tab === 'roles'} onClick={() => setTab('roles')} />
         <TabBtn label="Contacts" count={contacts.length} active={tab === 'contacts'} onClick={() => setTab('contacts')} />
       </div>
 
       {tab === 'roles' && (
-        <RolesTab recentEntries={recentEntries} olderEntries={olderEntries} />
+        <RolesTab entries={entries} companyInfo={companyInfo} today={today} />
       )}
 
       {tab === 'contacts' && (
@@ -74,8 +73,11 @@ export default function CompanyPageTabs({
 function TabBtn({ label, count, active, onClick }: { label: string; count: number; active: boolean; onClick: () => void }) {
   return (
     <button
+      type="button"
+      role="tab"
+      aria-selected={active}
       onClick={onClick}
-      className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all -mb-px"
+      className="flex items-center gap-2 px-4 py-3 text-sm font-medium transition-all -mb-px"
       style={{
         borderBottom: active ? '2px solid var(--wisteria)' : '2px solid transparent',
         color: active ? '#fff' : 'rgba(255,255,255,.38)',
@@ -98,141 +100,119 @@ function TabBtn({ label, count, active, onClick }: { label: string; count: numbe
 
 // ── Roles tab ──────────────────────────────────────────────────────────────
 
-function hasChannel(e: EntryRecord) {
-  return !isNA(e.apply_url) || !isNA(e.email) || !isNA(e.linkedinurl);
-}
-
-function RolesTab({ recentEntries, olderEntries }: { recentEntries: EntryRecord[]; olderEntries: EntryRecord[] }) {
-  const recent = recentEntries.filter(hasChannel);
-  const older = olderEntries.filter(hasChannel);
-
-  if (recent.length === 0 && older.length === 0) {
-    return <p className="text-sm" style={{ color: 'rgba(255,255,255,.3)' }}>No roles found.</p>;
+function RolesTab({ entries, companyInfo, today: serverToday }: { entries: EntryRecord[]; companyInfo: string; today: number }) {
+  const today = useToday(serverToday);
+  if (entries.length === 0) {
+    return <p className="py-8 text-center text-sm text-neutral-400">No roles listed yet.</p>;
   }
 
+  const ageOf = (e: EntryRecord) => today - dayOf(e.published);
+  const groups = [
+    { title: `Last ${HIRING_NOW_DAYS} days`, color: '#6ee7b7', items: entries.filter(e => isRecent(dayOf(e.published), today)) },
+    { title: 'Earlier this past year', color: 'rgba(234,179,8,.8)', items: entries.filter(e => dayOf(e.published) > 0 && ageOf(e) > HIRING_NOW_DAYS && ageOf(e) < 365) },
+    { title: 'Over a year ago', color: '#9ca3af', items: entries.filter(e => dayOf(e.published) > 0 && ageOf(e) >= 365) },
+    { title: 'No date', color: '#9ca3af', items: entries.filter(e => dayOf(e.published) === 0) },
+  ].filter(g => g.items.length > 0);
+
   return (
-    <div className="space-y-5">
-      {recent.length > 0 && (
-        <div>
-          <p
-            className="text-[10px] font-semibold uppercase tracking-widest mb-2.5"
-            style={{ color: 'rgba(180,151,214,.55)' }}
-          >
-            Last 90 days
+    <div className="space-y-6">
+      {groups.map(({ title, color, items }) => (
+        <section key={title}>
+          <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-widest" style={{ color }}>
+            {title}
           </p>
           <div
             className="overflow-hidden"
-            style={{ borderRadius: '12px', border: '1px solid rgba(255,255,255,.08)' }}
+            style={{ borderRadius: '12px', border: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.02)' }}
           >
-            {recent.map((e, i) => (
-              <RoleRow key={e.id} entry={e} isLast={i === recent.length - 1} />
+            {items.map((e, i) => (
+              <RoleRow
+                key={e.id}
+                entry={e}
+                isLast={i === items.length - 1}
+                startOpen={entries.length === 1}
+                companyInfo={companyInfo}
+                today={serverToday}
+              />
             ))}
           </div>
-        </div>
-      )}
-      {older.length > 0 && (
-        <div>
-          {recent.length > 0 && (
-            <p
-              className="text-[10px] font-semibold uppercase tracking-widest mb-2.5"
-              style={{ color: 'rgba(255,255,255,.22)' }}
-            >
-              Older
-            </p>
-          )}
-          <div
-            className="overflow-hidden"
-            style={{ borderRadius: '12px', border: '1px solid rgba(255,255,255,.08)' }}
-          >
-            {older.map((e, i) => (
-              <RoleRow key={e.id} entry={e} isLast={i === older.length - 1} />
-            ))}
-          </div>
-        </div>
-      )}
+        </section>
+      ))}
     </div>
   );
 }
 
-function RoleRow({ entry, isLast }: { entry: EntryRecord; isLast: boolean }) {
-  const [open, setOpen] = useState(false);
+const squash = (text: string) => text.replace(/\s+/g, '').toLowerCase();
+
+function RoleRow({ entry, isLast, startOpen, companyInfo, today }: {
+  entry: EntryRecord;
+  isLast: boolean;
+  startOpen: boolean;
+  companyInfo: string;
+  today: number;
+}) {
+  const [open, setOpen] = useState(startOpen);
 
   const hasApply = !isNA(entry.apply_url);
   const hasEmail = !isNA(entry.email);
   const hasLinkedIn = !isNA(entry.linkedinurl);
   const hasAnyChannel = hasApply || hasEmail || hasLinkedIn;
+  const day = dayOf(entry.published);
+  const person = [entry.name, entry.role].filter(v => !isNA(v)).join(' · ');
+  // The company card beside this list already shows its description.
+  const ownInfo = !isNA(entry.company_info) && squash(entry.company_info) !== squash(companyInfo);
 
   return (
     <div style={{ borderBottom: isLast ? 'none' : '1px solid rgba(255,255,255,.05)' }}>
       <button
+        type="button"
+        aria-expanded={open}
         onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors"
+        className={`flex w-full items-start gap-3 px-4 py-4 text-left transition-colors ${open ? '' : 'hover:bg-white/[.03]'}`}
         style={{ background: open ? 'rgba(180,151,214,.04)' : undefined }}
-        onMouseEnter={e => { if (!open) (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,.02)'; }}
-        onMouseLeave={e => { if (!open) (e.currentTarget as HTMLButtonElement).style.background = ''; }}
       >
-        {/* Chevron */}
         <svg
-          className="flex-shrink-0 transition-transform duration-200"
+          className="mt-1 flex-shrink-0 transition-transform duration-200"
           style={{
             width: '13px', height: '13px',
-            color: open ? 'rgba(180,151,214,.7)' : 'rgba(255,255,255,.18)',
+            color: open ? 'rgba(180,151,214,.8)' : 'rgba(255,255,255,.35)',
             transform: open ? 'rotate(90deg)' : 'none',
           }}
-          fill="none" stroke="currentColor" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"
         >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
         </svg>
 
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate" style={{ color: 'rgba(255,255,255,.88)' }}>
-            {!isNA(entry.looking_for) ? entry.looking_for : 'Open role'}
-          </p>
-          {(!isNA(entry.name) || !isNA(entry.role)) && !open && (
-            <p className="text-xs mt-0.5 truncate" style={{ color: 'rgba(255,255,255,.32)' }}>
-              {[!isNA(entry.name) ? entry.name : null, !isNA(entry.role) ? entry.role : 'Founder'].filter(Boolean).join(' · ')}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-shrink-0">
-          {entry.published && (
-            <span className="text-[11px] tabular-nums" style={{ color: 'rgba(255,255,255,.22)' }}>
-              {entry.published}
+        <span className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <span className="min-w-0">
+            <span className={`text-sm font-medium break-words ${open ? 'block' : 'line-clamp-2'}`} style={{ color: 'rgba(255,255,255,.9)' }}>
+              {!isNA(entry.looking_for) ? entry.looking_for : 'Open role'}
             </span>
-          )}
-          {hasAnyChannel && (
-            <div className="flex items-center gap-1">
+            {person && <span className="mt-0.5 block break-words text-xs text-neutral-400">{person}</span>}
+          </span>
+          <span className="flex flex-shrink-0 items-center gap-3">
+            <FreshBadge day={day} today={today} as="role" />
+            {day > 0 && <span className="text-[11px] tabular-nums text-neutral-400 sm:w-[84px] sm:text-right">{formatDay(day)}</span>}
+            <span className="flex items-center gap-1.5 sm:w-[30px] sm:justify-end">
               {hasApply && <ChannelDot type="apply" />}
               {hasEmail && <ChannelDot type="email" />}
               {hasLinkedIn && <ChannelDot type="linkedin" />}
-            </div>
-          )}
-        </div>
+            </span>
+          </span>
+        </span>
       </button>
 
-      {open && (
+      {open && (ownInfo || hasAnyChannel) && (
         <div
-          className="px-4 pb-5 pt-2"
+          className="px-4 pb-4 pt-3"
           style={{ background: 'rgba(0,0,0,.2)', borderTop: '1px solid rgba(255,255,255,.05)' }}
         >
           <div className="ml-[25px] space-y-3.5">
-            {!isNA(entry.looking_for) && (
-              <DetailBlock label="Looking for" value={entry.looking_for} />
-            )}
-            {!isNA(entry.company_info) && (
-              <DetailBlock label="About the company" value={entry.company_info} />
-            )}
-            {!isNA(entry.name) && (
-              <DetailBlock label="Contact" value={entry.name} />
-            )}
-            {entry.published && (
-              <DetailBlock label="Posted" value={entry.published} />
-            )}
+            {ownInfo && <DetailBlock label="About the company" value={entry.company_info} />}
 
             {/* Action buttons */}
             {hasAnyChannel && (
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
                 {hasApply && (
                   <a
                     href={entry.apply_url}
@@ -303,7 +283,7 @@ function ChannelDot({ type }: { type: 'apply' | 'email' | 'linkedin' }) {
   return (
     <span
       title={s.label}
-      className="w-1.5 h-1.5 rounded-full"
+      className="h-2 w-2 rounded-full"
       style={{ background: s.bg }}
     />
   );
@@ -315,7 +295,7 @@ function DetailBlock({ label, value }: { label: string; value: string }) {
       <p className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: 'rgba(255,255,255,.22)' }}>
         {label}
       </p>
-      <p className="text-sm leading-relaxed" style={{ color: 'rgba(255,255,255,.65)' }}>{value}</p>
+      <p className="max-w-[80ch] break-words text-sm" style={{ color: 'rgba(255,255,255,.7)' }}>{value}</p>
     </div>
   );
 }
@@ -334,30 +314,25 @@ function ContactsTab({
   onOutreach: (c: ContactRecord) => void;
 }) {
   if (contacts.length === 0) {
-    return <p className="text-sm" style={{ color: 'rgba(255,255,255,.3)' }}>No contacts found.</p>;
+    return <p className="py-8 text-center text-sm text-neutral-400">No contacts listed yet.</p>;
   }
 
   return (
-    <div
-      className="overflow-hidden"
-      style={{ borderRadius: '12px', border: '1px solid rgba(255,255,255,.08)' }}
-    >
+    <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))]">
       {contacts.map((contact, i) => {
         const hasEmail = !isNA(contact.email);
         const hasLinkedIn = !isNA(contact.linkedinurl);
-        const isLast = i === contacts.length - 1;
 
         return (
           <div
             key={i}
-            className="flex items-center gap-4 px-4 py-3.5 transition-colors"
-            style={{
-              borderBottom: isLast ? 'none' : '1px solid rgba(255,255,255,.05)',
-            }}
+            className="flex min-w-0 flex-col gap-4 rounded-xl p-4"
+            style={{ border: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.02)' }}
           >
+            <div className="flex min-w-0 items-start gap-3">
             {/* Avatar initials */}
             <div
-              className="h-8 w-8 rounded-lg flex-shrink-0 flex items-center justify-center text-xs font-bold"
+              className="h-10 w-10 rounded-lg flex-shrink-0 flex items-center justify-center text-xs font-bold"
               style={{ background: 'rgba(5,32,74,.35)', border: '1px solid rgba(5,32,74,.8)', color: 'var(--lavender-web)' }}
             >
               {contact.name?.trim()
@@ -366,22 +341,23 @@ function ContactsTab({
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium" style={{ color: 'rgba(255,255,255,.88)' }}>
+              <div className="break-words text-sm font-medium" style={{ color: 'rgba(255,255,255,.88)' }}>
                 {!isNA(contact.name) ? contact.name : 'Unknown'}
               </div>
               {!isNA(contact.role) && (
-                <div className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,.38)' }}>{contact.role}</div>
+                <div className="mt-0.5 break-words text-xs text-neutral-400">{contact.role}</div>
               )}
             </div>
+            </div>
 
-            <div className="flex items-center gap-1.5 flex-shrink-0">
+            <div className="mt-auto flex flex-wrap items-center gap-2">
               {hasEmail && (
                 <ContactInfoGate
                   feature="Email Address"
                   description="Upgrade to see email addresses and generate personalized outreach."
                   fallback={
                     <span
-                      className="text-[11px] px-2 py-1 rounded-md cursor-not-allowed"
+                      className="text-xs px-3 py-1.5 rounded-lg cursor-not-allowed"
                       style={{ border: '1px solid rgba(74,222,128,.12)', background: 'rgba(74,222,128,.04)', color: 'rgba(74,222,128,.3)' }}
                     >
                       Email
@@ -390,7 +366,7 @@ function ContactsTab({
                 >
                   <a
                     href={`mailto:${contact.email}`}
-                    className="text-[11px] px-2 py-1 rounded-md transition-colors"
+                    className="text-xs px-3 py-1.5 rounded-lg transition-colors"
                     style={{ border: '1px solid rgba(74,222,128,.22)', background: 'rgba(74,222,128,.08)', color: 'rgba(74,222,128,.85)' }}
                   >
                     Email
@@ -403,7 +379,7 @@ function ContactsTab({
                   description="Upgrade to see LinkedIn profiles and generate personalized outreach."
                   fallback={
                     <span
-                      className="text-[11px] px-2 py-1 rounded-md cursor-not-allowed"
+                      className="text-xs px-3 py-1.5 rounded-lg cursor-not-allowed"
                       style={{ border: '1px solid rgba(96,165,250,.12)', background: 'rgba(96,165,250,.04)', color: 'rgba(96,165,250,.3)' }}
                     >
                       LinkedIn
@@ -414,7 +390,7 @@ function ContactsTab({
                     href={contact.linkedinurl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[11px] px-2 py-1 rounded-md transition-colors"
+                    className="text-xs px-3 py-1.5 rounded-lg transition-colors"
                     style={{ border: '1px solid rgba(96,165,250,.22)', background: 'rgba(96,165,250,.08)', color: 'rgba(96,165,250,.85)' }}
                   >
                     LinkedIn
@@ -427,7 +403,7 @@ function ContactsTab({
               >
                 <button
                   onClick={() => onOutreach(contact)}
-                  className="text-[11px] px-2 py-1 rounded-md transition-colors"
+                  className="text-xs px-3 py-1.5 rounded-lg transition-colors"
                   style={{
                     border: '1px solid rgba(180,151,214,.22)',
                     background: 'rgba(180,151,214,.08)',

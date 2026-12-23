@@ -257,26 +257,28 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
 
   if (isLoading) {
     return (
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <div className="animate-pulse">
-          <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
-          <div className="space-y-3">
-            <div className="h-4 bg-gray-200 rounded"></div>
-            <div className="h-4 bg-gray-200 rounded w-5/6"></div>
+      <div role="status">
+        <span className="sr-only">Loading</span>
+        <div className="skeleton h-7 w-56 mb-6"></div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="space-y-6">
+            <div className="skeleton h-48"></div>
+            <div className="skeleton h-28"></div>
           </div>
+          <div className="skeleton h-64 lg:h-auto"></div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <h2 className="text-xl font-bold text-gray-900">Your Profile & Resume</h2>
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4 mb-6">
+        <h2 className="text-lg font-semibold text-white">Your Profile & Resume</h2>
         <button
           onClick={saveProfile}
           disabled={isSaving}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="btn btn-primary"
         >
           {isSaving ? (
             <>
@@ -297,21 +299,22 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
       </div>
 
       {message && (
-        <div className={`mb-4 p-3 rounded-lg ${/successfully|^Resume text extracted/.test(message)
-          ? 'bg-green-50 border border-green-200 text-green-800'
-          : 'bg-red-50 border border-red-200 text-red-800'
+        <div role="status" className={`mb-6 rounded-lg p-3 text-sm ${/successfully|^Resume text extracted/.test(message)
+          ? 'border border-green-500/30 bg-green-500/10 text-green-400'
+          : 'border border-red-500/30 bg-red-500/10 text-red-400'
           }`}>
           {message}
         </div>
       )}
 
-      <div className="space-y-6">
+      {/* Wide screens: upload and goals on the left, the resume text beside them */}
+      <div className="grid gap-6 lg:grid-cols-2 lg:grid-rows-[1fr_auto] lg:gap-8">
         {/* PDF Resume Upload */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-3">
+        <div className="flex min-w-0 flex-col lg:col-start-1 lg:row-start-1">
+          <div className="block text-sm font-medium text-white mb-2">
             Upload Resume (PDF)
-          </label>
-          <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition-colors">
+          </div>
+          <div className="flex flex-1 flex-col justify-center rounded-xl border-2 border-dashed border-white/15 bg-white/[0.02] p-6 text-center transition-colors hover:border-[var(--wisteria)]/50">
             <input
               ref={fileInputRef}
               type="file"
@@ -323,17 +326,17 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
             {profile.resumeFilename ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-center">
-                  <svg className="w-12 h-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-12 h-12 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-900">{profile.resumeFilename}</p>
-                  <p className="text-xs text-gray-500">Resume uploaded - AI can read this directly</p>
+                  <p className="text-sm font-medium text-white break-words">{profile.resumeFilename}</p>
+                  <p className="text-xs text-neutral-400">Resume uploaded - AI can read this directly</p>
                 </div>
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                  className="btn btn-ghost btn-sm"
                 >
                   Replace PDF
                 </button>
@@ -341,18 +344,18 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center justify-center">
-                  <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-12 h-12 text-[var(--wisteria)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                   </svg>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-900">Upload your resume</p>
-                  <p className="text-xs text-gray-500">PDF files only, up to 10MB - AI will read directly</p>
+                  <p className="text-sm font-medium text-white">Upload your resume</p>
+                  <p className="text-xs text-neutral-400">PDF files only, up to 10MB - AI will read directly</p>
                 </div>
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 disabled:opacity-50 transition-colors"
+                  className="btn btn-ghost"
                 >
                   {isUploading ? (
                     <>
@@ -376,37 +379,39 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
         </div>
 
         {/* Resume Text Input (Optional) */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+        <div className="flex min-w-0 flex-col lg:col-start-2 lg:row-start-1 lg:row-span-2">
+          <label htmlFor="profile-resume-text" className="block text-sm font-medium text-white mb-2">
             Resume Text (Optional)
-            <span className="text-xs text-gray-500 ml-2">- Only needed if you don&apos;t upload a PDF</span>
+            <span className="text-xs text-neutral-400 ml-2">- Only needed if you don&apos;t upload a PDF</span>
           </label>
           <textarea
+            id="profile-resume-text"
             value={profile.resumeText}
             onChange={(e) => handleInputChange('resumeText', e.target.value)}
             rows={8}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm text-gray-900 bg-white"
+            className="w-full flex-1 lg:min-h-[20rem]"
             placeholder="If you prefer, you can paste your resume text here instead of uploading a PDF..."
           />
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-neutral-400 mt-2">
             This is optional if you&apos;ve uploaded a PDF above. The AI can read PDFs directly.
           </p>
         </div>
 
         {/* Career Goals & Interests */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <label htmlFor="profile-goals" className="block text-sm font-medium text-white mb-2">
             Career Goals & Interests
-            <span className="text-xs text-gray-500 ml-2">(What you&apos;re looking to outreach for)</span>
+            <span className="text-xs text-neutral-400 ml-2">(What you&apos;re looking to outreach for)</span>
           </label>
           <textarea
+            id="profile-goals"
             value={profile.goals}
             onChange={(e) => handleInputChange('goals', e.target.value)}
             rows={4}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 bg-white"
+            className="w-full"
             placeholder="What are you looking for? Job opportunities, collaboration projects, networking connections, specific roles or industries you&apos;re interested in..."
           />
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-neutral-400 mt-2">
             This helps the AI understand what type of opportunities and connections you&apos;re seeking.
           </p>
         </div>

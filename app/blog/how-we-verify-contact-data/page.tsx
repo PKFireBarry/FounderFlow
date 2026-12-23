@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import Navigation from '../../components/Navigation';
 import Footer from '../../components/Footer';
+import OnThisPage, { type TocItem } from '../OnThisPage';
 import { socialMetadata } from '@/lib/social-metadata';
 
 export const metadata: Metadata = {
@@ -35,25 +36,35 @@ const jsonLd = {
   mainEntityOfPage: 'https://www.founderflow.space/blog/how-we-verify-contact-data',
 };
 
+// Same titles as the section headings below, in order.
+const toc: TocItem[] = [
+  { id: 'section-1', title: 'The process, plainly' },
+  { id: 'section-2', title: 'What "not perfect" actually means' },
+  { id: 'section-3', title: "If a record is wrong, or it's you" },
+  { id: 'section-4', title: 'Why this is worth writing down' },
+];
+
 export default function HowWeVerifyContactDataPost() {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-neutral-300">
+    <div className="min-h-screen text-neutral-300">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <Navigation />
-      <div className="mx-auto max-w-3xl px-6 py-20">
-        <p className="text-sm text-neutral-500 mb-2">
+      <main className="mx-auto max-w-7xl px-4 pt-10 pb-16 sm:pt-14">
+        <p className="text-sm text-neutral-400 mb-3">
           <a href="/blog" className="hover:text-neutral-300 transition-colors">Blog</a>
         </p>
-        <h1 className="text-3xl font-bold text-white mb-2">How We Verify Contact Data</h1>
-        <p className="text-sm text-neutral-500 mb-12">
+        <h1 className="text-3xl sm:text-4xl font-bold text-white mb-2">How We Verify Contact Data</h1>
+        <p className="text-sm text-neutral-400 mb-8 lg:mb-10">
           By <a href="/about" className="underline underline-offset-2 hover:text-neutral-300 transition-colors">Darion George</a> · September 24, 2026
         </p>
 
-        <div className="space-y-8 text-sm leading-relaxed">
-          <section>
+        <div className="reading-layout">
+        <OnThisPage items={toc} />
+        <div className="reading-body">
+          <section className="reading-lead">
             <p>
               The most common question I get about FounderFlow is some version of: &quot;how do you
               actually know this email address works?&quot; It&apos;s a fair question — the entire
@@ -63,7 +74,7 @@ export default function HowWeVerifyContactDataPost() {
             </p>
           </section>
 
-          <section>
+          <section id="section-1" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">The process, plainly</h2>
             <p className="mb-3">
               Records are built by manually researching and cross-referencing public sources —
@@ -79,7 +90,7 @@ export default function HowWeVerifyContactDataPost() {
             </p>
           </section>
 
-          <section>
+          <section id="section-2" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">What &quot;not perfect&quot; actually means</h2>
             <p>
               This is manual research at meaningful scale, and manual research doesn&apos;t catch
@@ -90,7 +101,7 @@ export default function HowWeVerifyContactDataPost() {
             </p>
           </section>
 
-          <section>
+          <section id="section-3" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">If a record is wrong, or it&apos;s you</h2>
             <p>
               Two different situations, two different paths. If a detail is outdated or incorrect,
@@ -108,7 +119,7 @@ export default function HowWeVerifyContactDataPost() {
             </p>
           </section>
 
-          <section>
+          <section id="section-4" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">Why this is worth writing down</h2>
             <p>
               FounderFlow is one person, not a research team with a published methodology. That
@@ -120,7 +131,8 @@ export default function HowWeVerifyContactDataPost() {
             </p>
           </section>
         </div>
-      </div>
+        </div>
+      </main>
       <Footer />
     </div>
   );

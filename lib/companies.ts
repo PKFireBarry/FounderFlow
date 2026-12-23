@@ -5,6 +5,8 @@ import { db } from './firebase/server';
 import { deriveCompanySlug, normalizeCompanyName, getDomainFromSlugEntry } from './company-slug';
 import { isNA, extractRoleKeywords } from './entry-helpers';
 import { pickNewestHiring } from './newest-companies';
+import { dayOf, isoDay } from '../app/companies/dates';
+import { COMPANY_KINDS, ROLE_TYPES, matchCategories } from '../app/companies/categories';
 
 export interface EntryRecord {
   id: string;
@@ -32,6 +34,27 @@ export interface CompanyRecord {
   firstPublished: string;
   contactCount: number;
   roleKeywords: string[];
+}
+
+/** What the company cards and filters need, without the full records. Days are whole days since 1970 (0 = no date). */
+export interface CompanyCard {
+  slug: string;
+  name: string;
+  domain?: string;
+  blurb?: string;
+  kinds: string[];
+  /** Role type id -> day of the newest listing of that type. */
+  types: Record<string, number>;
+  /** Newest listing first. */
+  keywords: string[];
+  roleCount: number;
+  contactCount: number;
+  newest: number;
+}
+
+/** A card plus the newest day of each keyword (same order as `keywords`). Stays on the server. */
+export interface CompanyCardWithDays extends CompanyCard {
+  keywordDays: number[];
 }
 
 export interface CompanyDetail {
@@ -143,7 +166,8 @@ function buildCompanyRecord(slug: string, entries: EntryRecord[]): CompanyRecord
 
   const deduped = dedupeContacts(entries);
 
-  const dates = entries.map(e => e.published).filter(Boolean).sort().reverse();
+  // `published` is not always "YYYY-MM-DD", so compare real days, not strings.
+  const days = entries.map(e => dayOf(e.published)).filter(Boolean).sort((a, b) => b - a);
 
   const roleKeywords = Array.from(
     new Set(entries.flatMap(e => extractRoleKeywords(e.looking_for)))
@@ -156,10 +180,46 @@ function buildCompanyRecord(slug: string, entries: EntryRecord[]): CompanyRecord
     bestCompanyInfo,
     entryIds: entries.map(e => e.id),
     roleCount: entries.length,
-    lastPublished: dates[0] ?? '',
-    firstPublished: dates[dates.length - 1] ?? '',
+    lastPublished: isoDay(days[0] ?? 0),
+    firstPublished: isoDay(days[days.length - 1] ?? 0),
     contactCount: deduped.length,
     roleKeywords,
+  };
+}
+
+const CARD_BLURB_MAX = 160;
+
+function buildCompanyCard(slug: string, entries: EntryRecord[]): CompanyCardWithDays {
+  const record = buildCompanyRecord(slug, entries);
+  const types: Record<string, number> = {};
+  const keywordDays = new Map<string, number>();
+  const newestFirst = entries
+    .map(entry => ({ entry, day: dayOf(entry.published) }))
+    .sort((a, b) => b.day - a.day);
+
+  for (const { entry, day } of newestFirst) {
+    if (isNA(entry.looking_for)) continue;
+    for (const type of matchCategories(ROLE_TYPES, entry.looking_for)) {
+      if (!(type in types)) types[type] = day;
+    }
+    for (const keyword of extractRoleKeywords(entry.looking_for)) {
+      if (!keywordDays.has(keyword)) keywordDays.set(keyword, day);
+    }
+  }
+
+  const info = record.bestCompanyInfo;
+  return {
+    slug,
+    name: record.displayName,
+    domain: record.domain ?? undefined,
+    blurb: info.length > CARD_BLURB_MAX ? `${info.slice(0, CARD_BLURB_MAX).trimEnd()}…` : info || undefined,
+    kinds: matchCategories(COMPANY_KINDS, info),
+    types,
+    keywords: [...keywordDays.keys()],
+    keywordDays: [...keywordDays.values()],
+    roleCount: record.roleCount,
+    contactCount: record.contactCount,
+    newest: newestFirst[0]?.day ?? 0,
   };
 }
 
@@ -222,7 +282,10 @@ export async function getRelatedCompanies(slug: string, limit = 6): Promise<Comp
       sharedCount: c.roleKeywords.filter(k => targetKeywords.has(k)).length,
     }))
     .filter(({ sharedCount }) => sharedCount > 0)
-    .sort((a, b) => b.sharedCount - a.sharedCount)
+    // Equal matches: the one with the newest listing first.
+    .sort((a, b) =>
+      b.sharedCount - a.sharedCount || b.company.lastPublished.localeCompare(a.company.lastPublished)
+    )
     .slice(0, limit)
     .map(({ company }) => company);
 }
@@ -344,9 +407,25 @@ const getCachedRecords = unstable_cache(
     records.sort((a, b) => a.displayName.localeCompare(b.displayName));
     return records;
   },
-  ['companies-records-v3'],
+  ['companies-records-v4'],
   { revalidate: 3600, tags: ['companies'] }
 );
+
+// Its own cache entry, so the records above stay well under the 2MB limit.
+const getCachedCards = unstable_cache(
+  async (): Promise<CompanyCardWithDays[]> => {
+    const index = buildIndex(await getAllEntriesMemoized());
+    return Array.from(index, ([slug, slugEntries]) => buildCompanyCard(slug, slugEntries))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+  ['company-cards-v1'],
+  { revalidate: 3600, tags: ['companies'] }
+);
+
+/** Every company as a light card, by name. */
+export async function listCompanyCards(): Promise<CompanyCardWithDays[]> {
+  return getCachedCards();
+}
 
 // Cached per-slug rather than as one shared map: a map holding every
 // company's full entries in a single unstable_cache entry previously blew

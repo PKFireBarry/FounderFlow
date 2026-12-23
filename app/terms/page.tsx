@@ -1,5 +1,6 @@
 import Navigation from '../components/Navigation';
 import Footer from '../components/Footer';
+import OnThisPage, { type TocItem } from '../blog/OnThisPage';
 import { socialMetadata } from '../../lib/social-metadata';
 
 export const metadata = {
@@ -9,16 +10,34 @@ export const metadata = {
   ...socialMetadata({ title: "Terms of Service | FounderFlow", description: "The terms for using FounderFlow: accounts, free trial and billing, acceptable use of directory data, AI-generated content, and limits of liability.", path: "/terms" }),
 };
 
+// Same titles as the section headings below, in order.
+const toc: TocItem[] = [
+  { id: 'section-1', title: '1. Acceptance of Terms' },
+  { id: 'section-2', title: '2. Description of Service' },
+  { id: 'section-3', title: '3. User Accounts' },
+  { id: 'section-4', title: '4. Free Trial & Billing' },
+  { id: 'section-5', title: '5. Acceptable Use' },
+  { id: 'section-6', title: '6. AI-Generated Content' },
+  { id: 'section-7', title: '7. Intellectual Property' },
+  { id: 'section-8', title: '8. Limitation of Liability' },
+  { id: 'section-9', title: '9. Termination' },
+  { id: 'section-10', title: '10. Governing Law' },
+  { id: 'section-11', title: '11. Changes to Terms' },
+  { id: 'section-12', title: '12. Contact' },
+];
+
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-neutral-300">
+    <div className="min-h-screen text-neutral-300">
       <Navigation />
-      <div className="mx-auto max-w-3xl px-6 py-20">
-        <h1 className="text-3xl font-bold text-white mb-2">Terms of Service</h1>
-        <p className="text-sm text-neutral-500 mb-12">Last updated: March 16, 2026</p>
+      <main className="mx-auto max-w-7xl px-4 pt-10 pb-16 sm:pt-14">
+        <h1 className="text-3xl sm:text-4xl font-bold text-white mb-2">Terms of Service</h1>
+        <p className="text-sm text-neutral-400 mb-8 lg:mb-10">Last updated: March 16, 2026</p>
 
-        <div className="space-y-10 text-sm leading-relaxed">
-          <section>
+        <div className="reading-layout">
+        <OnThisPage items={toc} />
+        <div className="reading-body">
+          <section id="section-1" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">1. Acceptance of Terms</h2>
             <p>
               By accessing or using FounderFlow (&quot;the Service&quot;), you agree to be bound by these
@@ -27,7 +46,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-2" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">2. Description of Service</h2>
             <p>
               FounderFlow provides a platform for startup founders and professionals that includes
@@ -37,7 +56,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-3" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">3. User Accounts</h2>
             <p>
               Account creation and authentication are managed through Clerk. You are responsible for
@@ -47,7 +66,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-4" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">4. Free Trial &amp; Billing</h2>
             <p>
               FounderFlow offers a 7-day free trial of the Pro plan. After the trial period, the Pro
@@ -57,7 +76,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-5" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">5. Acceptable Use</h2>
             <p>You agree not to:</p>
             <ul className="list-disc list-inside mt-2 space-y-1 text-neutral-400">
@@ -70,7 +89,7 @@ export default function TermsPage() {
             </ul>
           </section>
 
-          <section>
+          <section id="section-6" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">6. AI-Generated Content</h2>
             <p>
               FounderFlow uses Google Gemini to generate outreach messages based on your profile,
@@ -82,7 +101,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-7" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">7. Intellectual Property</h2>
             <p>
               FounderFlow is operated by Darion George as a sole proprietorship. The Service,
@@ -93,7 +112,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-8" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">8. Limitation of Liability</h2>
             <p>
               To the maximum extent permitted by law, FounderFlow shall not be liable for any
@@ -104,7 +123,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-9" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">9. Termination</h2>
             <p>
               We may suspend or terminate your access to the Service at any time, with or without
@@ -114,7 +133,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-10" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">10. Governing Law</h2>
             <p>
               These Terms shall be governed by and construed in accordance with the laws of the
@@ -122,7 +141,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-11" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">11. Changes to Terms</h2>
             <p>
               We reserve the right to modify these Terms at any time. We will notify users of
@@ -131,7 +150,7 @@ export default function TermsPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-12" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">12. Contact</h2>
             <p>
               If you have any questions about these Terms, please contact us at{" "}
@@ -141,7 +160,8 @@ export default function TermsPage() {
             </p>
           </section>
         </div>
-      </div>
+        </div>
+      </main>
       <Footer />
     </div>
   );
