@@ -3,8 +3,12 @@ import { auth } from '@clerk/nextjs/server';
 import { stripe } from '../../../../lib/stripe';
 import { db, doc, setDoc, getDoc } from '@/lib/firebase/server';
 import { calculateSubscriptionPeriods } from '../../../../lib/stripe-utils';
+import { blockedOnPreview } from '@/lib/preview';
 
 export async function POST(_req: NextRequest) {
+  const blocked = blockedOnPreview('Refreshing a subscription');
+  if (blocked) return blocked;
+
   try {
     if (!stripe) {
       return NextResponse.json({ error: 'Stripe not configured' }, { status: 500 });

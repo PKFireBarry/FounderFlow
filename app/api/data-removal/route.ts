@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, collection, getDocs, addDoc, query, where, Timestamp } from '@/lib/firebase/server';
+import { blockedOnPreview } from '@/lib/preview';
 
 function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
@@ -18,6 +19,9 @@ function normalizeLinkedIn(value: string): string {
 // user) asks for their record to be reviewed for removal. No auth required — the whole
 // point is this is for people who never signed up.
 export async function POST(req: NextRequest) {
+  const blocked = blockedOnPreview('The data removal form');
+  if (blocked) return blocked;
+
   try {
     const body = await req.json().catch(() => ({}));
     const identifier = typeof body.identifier === 'string' ? body.identifier.trim() : '';

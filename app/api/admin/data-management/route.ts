@@ -4,6 +4,7 @@ import { getVerifiedPrimaryEmail, isAdminEmail } from '@/lib/admin-auth';
 import { db, collection, getDocs, getDoc, doc, deleteDoc, setDoc, Timestamp, query, orderBy } from '@/lib/firebase/server';
 import { deriveCompanySlug } from '../../../../lib/company-slug';
 import { submitUrlsToIndexNow } from '../../../../lib/indexnow';
+import { blockedOnPreview } from '@/lib/preview';
 
 // Admin email - replace with your actual email
 
@@ -166,6 +167,9 @@ export async function GET(req: NextRequest) {
 
 // PUT - Update a single entry
 export async function PUT(req: NextRequest) {
+  const blocked = blockedOnPreview('Editing entries');
+  if (blocked) return blocked;
+
   try {
     const adminCheck = await checkAdminAccess();
     if (!adminCheck.authorized) {
@@ -222,6 +226,9 @@ export async function PUT(req: NextRequest) {
 
 // POST - Create a new entry
 export async function POST(req: NextRequest) {
+  const blocked = blockedOnPreview('Adding entries');
+  if (blocked) return blocked;
+
   try {
     const adminCheck = await checkAdminAccess();
     if (!adminCheck.authorized) {
@@ -278,6 +285,9 @@ export async function POST(req: NextRequest) {
 
 // DELETE - Delete selected entries by ID
 export async function DELETE(req: NextRequest) {
+  const blocked = blockedOnPreview('Deleting entries');
+  if (blocked) return blocked;
+
   try {
     const adminCheck = await checkAdminAccess();
     if (!adminCheck.authorized) {

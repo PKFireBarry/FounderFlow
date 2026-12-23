@@ -3,10 +3,14 @@ import { auth, currentUser } from '@clerk/nextjs/server';
 import { getVerifiedPrimaryEmail, isAdminEmail } from '@/lib/admin-auth';
 import { db, doc, setDoc } from '@/lib/firebase/server';
 import { findOrCreateStripeCustomer } from '../../../../lib/stripe-utils';
+import { blockedOnPreview } from '@/lib/preview';
 
 // Admin email - replace with your actual email
 
 export async function POST(req: NextRequest) {
+  const blocked = blockedOnPreview('Grant Pro');
+  if (blocked) return blocked;
+
   try {
     const { userId } = await auth();
     

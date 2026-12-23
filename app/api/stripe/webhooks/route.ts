@@ -4,8 +4,12 @@ import { stripe } from '../../../../lib/stripe';
 import { db, doc, setDoc, deleteDoc } from '@/lib/firebase/server';
 import { calculateSubscriptionPeriods } from '../../../../lib/stripe-utils';
 import Stripe from 'stripe';
+import { blockedOnPreview } from '@/lib/preview';
 
 export async function POST(req: NextRequest) {
+  const blocked = blockedOnPreview('The Stripe webhook');
+  if (blocked) return blocked;
+
   // Webhook handler started
   
   if (!stripe) {

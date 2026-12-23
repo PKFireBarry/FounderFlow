@@ -3,8 +3,12 @@ import { auth } from '@clerk/nextjs/server';
 import { stripe } from '../../../../lib/stripe';
 import { findOrCreateStripeCustomer } from '../../../../lib/stripe-utils';
 import { db, doc, updateDoc } from '@/lib/firebase/server';
+import { blockedOnPreview } from '@/lib/preview';
 
 export async function POST(req: NextRequest) {
+  const blocked = blockedOnPreview('The billing portal');
+  if (blocked) return blocked;
+
   try {
     // Creating portal session
     
