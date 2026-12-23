@@ -26,7 +26,7 @@ const CTA = "flex-1 min-w-[180px] rounded-xl px-4 py-3 text-sm font-semibold tra
 const CTA_STYLE = { background: "linear-gradient(90deg, var(--wisteria), var(--lavender-web))", color: "#0f1018" };
 
 // Contact tiles stretch to share the panel's spare height, so type and icons scale with it (cqh).
-const TILE = "glass-card flex h-full min-h-[96px] w-full flex-col items-center justify-center gap-2 p-4 text-center transition-all";
+const TILE = "glass-card flex h-full min-h-[68px] w-full flex-row items-center gap-3 p-3 text-left transition-all [@container(min-height:780px)]:flex-col [@container(min-height:780px)]:justify-center [@container(min-height:780px)]:text-center";
 const ICON_BOX = "flex flex-shrink-0 items-center justify-center rounded-xl w-[clamp(40px,6cqh,64px)] h-[clamp(40px,6cqh,64px)] [&>svg]:w-1/2 [&>svg]:h-1/2 [&>img]:w-1/2 [&>img]:h-1/2";
 
 function ContactLink({ href, icon, label, detail }: { href: string; icon: React.ReactNode; label: string; detail: string }) {
@@ -35,7 +35,7 @@ function ContactLink({ href, icon, label, detail }: { href: string; icon: React.
       <div className={`${ICON_BOX} text-[var(--lavender-web)]`} style={{ background: "linear-gradient(135deg, rgba(180,151,214,0.15), rgba(180,151,214,0.05))", border: "1px solid rgba(180,151,214,0.3)" }}>
         {icon}
       </div>
-      <div className="w-full min-w-0">
+      <div className="min-w-0 flex-1 [@container(min-height:780px)]:w-full [@container(min-height:780px)]:flex-none">
         <div className="font-semibold text-white text-[clamp(14px,1.8cqh,18px)]">{label}</div>
         <div className="truncate text-neutral-400 text-[clamp(12px,1.5cqh,15px)]" title={detail}>{detail}</div>
       </div>
@@ -45,8 +45,8 @@ function ContactLink({ href, icon, label, detail }: { href: string; icon: React.
 
 function LockedLink({ label, hint }: { label: string; hint: string }) {
   return (
-    <div className="flex h-full min-h-[96px] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 p-4 text-center hover:bg-[var(--wisteria)]/20">
-      <LockIcon className="w-[clamp(20px,3cqh,32px)] h-[clamp(20px,3cqh,32px)] text-[var(--wisteria)]" />
+    <div className="flex h-full min-h-[68px] w-full cursor-pointer flex-row items-center gap-3 rounded-xl border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 p-3 text-left hover:bg-[var(--wisteria)]/20 [@container(min-height:780px)]:flex-col [@container(min-height:780px)]:justify-center [@container(min-height:780px)]:text-center">
+      <LockIcon className="flex-shrink-0 w-[clamp(20px,3cqh,32px)] h-[clamp(20px,3cqh,32px)] text-[var(--wisteria)]" />
       <div>
         <div className="font-semibold text-[var(--wisteria)] text-[clamp(14px,1.8cqh,18px)]">{label}</div>
         <div className="text-neutral-400 text-[clamp(12px,1.5cqh,15px)]">{hint}</div>
@@ -174,7 +174,7 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
         </div>
 
         {contacts.length > 0 && (
-          <section className="flex min-h-fit flex-[3_1_0] flex-col">
+          <section className="flex flex-[3_0_auto] flex-col">
             <h3 className="mb-3 flex-shrink-0 font-semibold text-white text-[clamp(15px,1.9cqh,19px)]">Contact</h3>
             {/* Tiles share the height; an odd one out takes the full width */}
             <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2">
@@ -184,7 +184,7 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
         )}
 
         {lookingForTags.length > 0 && (
-          <section className="flex min-h-fit flex-[1_1_0] flex-col">
+          <section className="flex flex-[1_0_auto] flex-col">
             <h3 className="mb-3 flex-shrink-0 font-semibold text-white text-[clamp(15px,1.9cqh,19px)]">Looking For</h3>
             <div className="flex flex-1 flex-wrap content-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[.02] p-4">
               {lookingForTags.map((tag, i) => (

@@ -659,6 +659,7 @@ export default function EntryPage() {
   const closingEntry = closingId ? items.find((it) => it.id === closingId) : undefined;
   const panelFounder = showPanel ? selected : closingEntry ? toFounder(closingEntry) : null;
   const isList = view === "list" && totalEntries > 0;
+  const bannerShown = showSoftGate && !softGateDismissed && !isSignedIn;
   const freePreviewFor = (id: string) => anonCanPreviewNew || anonHasViewed(id);
   const quickFilters = [
     { label: "Has apply link", on: onlyRoles, set: setOnlyRoles },
@@ -697,7 +698,7 @@ export default function EntryPage() {
 
       <Navigation />
 
-      <main className={isList ? "mx-auto flex w-full max-w-[2200px] min-h-0 flex-1 flex-col px-3 py-3 sm:px-6 sm:py-4" : "max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 py-4 sm:px-6 sm:py-8 space-y-6"}>
+      <main className={isList ? `mx-auto flex w-full max-w-[2200px] min-h-0 flex-1 flex-col px-3 py-3 sm:px-6 sm:py-4 ${bannerShown ? "pb-16 sm:pb-16" : ""}` : "max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 py-4 sm:px-6 sm:py-8 space-y-6"}>
         {/* Header */}
         <header className={isList ? "mb-3 flex-shrink-0" : "mb-6"}>
           <div className="mb-3 flex items-center justify-between">
@@ -713,8 +714,10 @@ export default function EntryPage() {
             border: '1px solid rgba(255,255,255,.08)',
             background: 'rgba(255,255,255,.03)'
           }}>
+            {/* One row in list view on wide screens, so the list gets the height */}
+            <div className={isList ? "lg:flex lg:items-center lg:gap-3" : ""}>
             {/* Search bar + filter toggle (always visible) */}
-            <div className="flex items-center gap-2">
+            <div className={`flex items-center gap-2 ${isList ? "lg:flex-1" : ""}`}>
               <div className="relative flex-1">
                 <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 md:w-4 md:h-4 text-neutral-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -759,7 +762,7 @@ export default function EntryPage() {
               </button>
             </div>
 
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <div className={`mt-2.5 flex flex-wrap gap-1.5 ${isList ? "lg:mt-0 lg:flex-nowrap" : ""}`}>
               {quickFilters.map((f) => (
                 <button
                   key={f.label}
@@ -776,6 +779,7 @@ export default function EntryPage() {
                   {f.label}
                 </button>
               ))}
+            </div>
             </div>
 
             {/* Expandable filter options */}
@@ -961,7 +965,7 @@ export default function EntryPage() {
       </main>
 
       {/* Soft Gate Banner — shown after 3 modal opens for anonymous users */}
-      {showSoftGate && !softGateDismissed && !isSignedIn && (
+      {bannerShown && (
         <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10" style={{ background: '#11121b' }}>
           <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
             <p className="text-sm text-neutral-200">
