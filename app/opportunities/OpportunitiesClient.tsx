@@ -484,9 +484,7 @@ export default function EntryPage() {
   function getDaysOld(raw: any): number | null {
     const d = asDate(raw);
     if (!d) return null;
-    const diffMs = Date.now() - d.getTime();
-    if (diffMs < 0) return 0;
-    return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    return Math.max(0, Math.floor(Date.now() / 86_400_000) - Math.floor(d.getTime() / 86_400_000));
   }
 
   const tagIndex = useMemo<[string, number][]>(() => {
