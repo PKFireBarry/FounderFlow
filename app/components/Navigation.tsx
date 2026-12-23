@@ -42,7 +42,7 @@ export default function Navigation() {
           </div>
 
           {/* Navigation Links */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className={`hidden items-center gap-1 ${isSignedIn ? 'lg:flex' : 'md:flex'}`}>
             {/* Directory is visible to all users */}
             <Link
               href="/opportunities"
@@ -109,7 +109,7 @@ export default function Navigation() {
 
           {/* Hamburger button - mobile only */}
           <button
-            className="md:hidden flex items-center justify-center w-8 h-8 rounded-md hover:bg-white/10 transition-colors"
+            className={`flex items-center justify-center w-8 h-8 rounded-md hover:bg-white/10 transition-colors ${isSignedIn ? 'lg:hidden' : 'md:hidden'}`}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle menu"
           >
@@ -146,7 +146,7 @@ export default function Navigation() {
                       afterSignOutUrl="/"
                     />
                   </div>
-                  <div className="hidden sm:flex flex-col items-start">
+                  <div className="hidden sm:flex lg:hidden xl:flex flex-col items-start">
                     <span className="text-sm font-medium text-white">
                       {user?.firstName || 'User'} {user?.lastName || ''}
                     </span>
@@ -181,10 +181,10 @@ export default function Navigation() {
         {mobileMenuOpen && (
           <>
             <div
-              className="fixed inset-0 z-40 md:hidden"
+              className={`fixed inset-0 z-40 ${isSignedIn ? 'lg:hidden' : 'md:hidden'}`}
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="relative z-50 mt-2 flex flex-col gap-0.5 md:hidden">
+            <div className={`relative z-50 mt-2 flex flex-col gap-0.5 ${isSignedIn ? 'lg:hidden' : 'md:hidden'}`}>
               <Link
                 href="/opportunities"
                 className={`nav-link rounded-lg px-3 py-2 text-sm ${pathname === '/opportunities' ? '[aria-current="page"]' : ''}`}

@@ -58,14 +58,10 @@ export default function NotificationSettings() {
             Configure when and how often you receive outreach follow-up reminders.
           </p>
         </div>
-        <div className="flex items-center justify-center py-8">
-          <div className="flex items-center gap-3">
-            <svg className="animate-spin h-5 w-5 text-[var(--lavender-web)]" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <span className="text-sm text-neutral-400">Loading settings...</span>
-          </div>
+        <div role="status" className="grid gap-4 md:grid-cols-2">
+          <span className="sr-only">Loading settings</span>
+          <div className="skeleton h-40" />
+          <div className="skeleton h-40" />
         </div>
       </div>
     );
@@ -117,18 +113,20 @@ export default function NotificationSettings() {
               localSettings.enabled ? 'bg-[var(--lavender-web)]' : 'bg-gray-600'
             }`}
             role="switch"
+            aria-label="Enable notifications"
             aria-checked={localSettings.enabled}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                localSettings.enabled ? 'translate-x-6' : 'translate-x-1'
+              className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
+                localSettings.enabled ? 'translate-x-6 bg-[#11121b]' : 'translate-x-1 bg-white'
               }`}
             />
           </button>
         </div>
 
+        <div className="grid gap-4 md:grid-cols-2">
         {/* Email Settings */}
-        <div className="space-y-4">
+        <div className="space-y-4 rounded-xl border border-white/10 bg-white/[0.02] p-4">
           <h4 className="text-sm font-medium text-white flex items-center gap-2">
             <svg className="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -136,13 +134,14 @@ export default function NotificationSettings() {
             Email Outreach Settings
           </h4>
           
-          <div className="ml-6 space-y-4">
+          <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-2">
+              <label htmlFor="email-frequency" className="block text-xs font-medium text-neutral-300 mb-2">
                 Reminder Frequency
-                <span className="text-neutral-500 ml-1">(How often to ask for follow-up)</span>
+                <span className="block font-normal text-neutral-500">How often to ask for follow-up</span>
               </label>
               <select
+                id="email-frequency"
                 value={localSettings.emailReminderFrequency}
                 onChange={(e) => handleSettingChange('emailReminderFrequency', Number(e.target.value))}
                 disabled={!localSettings.enabled}
@@ -156,11 +155,12 @@ export default function NotificationSettings() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-2">
+              <label htmlFor="email-ghosted" className="block text-xs font-medium text-neutral-300 mb-2">
                 Ghosted Threshold
-                <span className="text-neutral-500 ml-1">(When to ask if they ghosted you)</span>
+                <span className="block font-normal text-neutral-500">When to ask if they ghosted you</span>
               </label>
               <select
+                id="email-ghosted"
                 value={localSettings.emailGhostedThreshold}
                 onChange={(e) => handleSettingChange('emailGhostedThreshold', Number(e.target.value))}
                 disabled={!localSettings.enabled}
@@ -177,7 +177,7 @@ export default function NotificationSettings() {
         </div>
 
         {/* LinkedIn Settings */}
-        <div className="space-y-4">
+        <div className="space-y-4 rounded-xl border border-white/10 bg-white/[0.02] p-4">
           <h4 className="text-sm font-medium text-white flex items-center gap-2">
             <svg className="w-4 h-4 text-blue-400" fill="currentColor" viewBox="0 0 24 24">
               <path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z"/>
@@ -185,13 +185,14 @@ export default function NotificationSettings() {
             LinkedIn Outreach Settings
           </h4>
           
-          <div className="ml-6 space-y-4">
+          <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-2">
+              <label htmlFor="linkedin-frequency" className="block text-xs font-medium text-neutral-300 mb-2">
                 Reminder Frequency
-                <span className="text-neutral-500 ml-1">(How often to ask for follow-up)</span>
+                <span className="block font-normal text-neutral-500">How often to ask for follow-up</span>
               </label>
               <select
+                id="linkedin-frequency"
                 value={localSettings.linkedinReminderFrequency}
                 onChange={(e) => handleSettingChange('linkedinReminderFrequency', Number(e.target.value))}
                 disabled={!localSettings.enabled}
@@ -205,11 +206,12 @@ export default function NotificationSettings() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-2">
+              <label htmlFor="linkedin-ghosted" className="block text-xs font-medium text-neutral-300 mb-2">
                 Ghosted Threshold
-                <span className="text-neutral-500 ml-1">(When to ask if they ghosted you)</span>
+                <span className="block font-normal text-neutral-500">When to ask if they ghosted you</span>
               </label>
               <select
+                id="linkedin-ghosted"
                 value={localSettings.linkedinGhostedThreshold}
                 onChange={(e) => handleSettingChange('linkedinGhostedThreshold', Number(e.target.value))}
                 disabled={!localSettings.enabled}
@@ -224,18 +226,21 @@ export default function NotificationSettings() {
           </div>
         </div>
 
+        </div>
+
         {/* Info Box */}
-        <div className="rounded-lg border border-blue-500/20 bg-blue-500/10 p-4">
+        <div className="rounded-xl border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 p-4">
           <div className="flex items-start gap-3">
-            <svg className="w-5 h-5 text-blue-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 text-[var(--wisteria)] mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <div>
-              <h5 className="text-sm font-medium text-blue-400 mb-1">How notifications work</h5>
-              <ul className="text-xs text-blue-300 space-y-1">
+              <h5 className="text-sm font-medium text-white mb-1">How notifications work</h5>
+              <ul className="text-xs text-[#ccceda] space-y-1">
                 <li>• Notifications only appear for outreach that hasn't received a response (still in "Sent" stage)</li>
                 <li>• Once you move an outreach to "Responded" or any other stage, notifications stop</li>
-                <li>• Notifications check happens every time you log in to the app</li>
+                <li>• If you say there's no response yet, we ask again after the reminder time you set above</li>
+                <li>• You get one reminder per founder, however many messages you've sent them</li>
                 <li>• LinkedIn typically gets faster responses, so we recommend shorter intervals</li>
               </ul>
             </div>
@@ -262,14 +267,14 @@ export default function NotificationSettings() {
             <button
               onClick={handleReset}
               disabled={saving}
-              className="focus-ring rounded-lg px-3 py-1.5 text-sm font-medium border border-white/20 text-neutral-300 hover:bg-white/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn btn-ghost btn-sm"
             >
               Reset
             </button>
             <button
               onClick={handleSave}
               disabled={saving}
-              className="focus-ring rounded-lg px-3 py-1.5 text-sm font-medium bg-[var(--lavender-web)] text-[#0f1018] hover:bg-[var(--lavender-web)]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              className="btn btn-primary btn-sm"
             >
               {saving ? (
                 <>

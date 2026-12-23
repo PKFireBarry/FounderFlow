@@ -8,6 +8,7 @@ import { useSubscription } from '../hooks/useSubscription';
 import Link from 'next/link';
 import { isValidActionableUrl } from '../../lib/url-validation';
 import { deriveCompanySlug } from '../../lib/company-slug';
+import { isLockedContact } from '../../lib/contact-sentinels';
 
 interface FounderData {
   id: string;
@@ -39,6 +40,7 @@ interface FounderDetailModalProps {
   onSaveState?: () => void;
   // Free accounts looking at a locked contact: their daily reveal allowance.
   freeReveal?: { remaining: number; limit: number; resetsAt: number | null; busy: boolean; onReveal: () => void } | null;
+  onOutreach?: () => void;
 }
 
 function formatResetIn(resetsAt: number | null): string {
@@ -51,7 +53,7 @@ function formatResetIn(resetsAt: number | null): string {
   return `in ${hours} h ${minutes} min`;
 }
 
-export default function FounderDetailModal({ founderData, onClose, onSave, isSaved, isHomePage = false, anonFreePreview = false, onSaveState, freeReveal = null }: FounderDetailModalProps) {
+export default function FounderDetailModal({ founderData, onClose, onSave, isSaved, isHomePage = false, anonFreePreview = false, onSaveState, freeReveal = null, onOutreach }: FounderDetailModalProps) {
   const getDomainFromUrl = (input?: string | null): string | null => {
     if (!input) return null;
     let str = input.trim();
@@ -316,7 +318,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                     <ContactInfoGate
                       feature="LinkedIn Profiles"
                       description="Upgrade to access LinkedIn profiles and generate personalized outreach messages."
-                      bypassGate={anonFreePreview}
+                      bypassGate={anonFreePreview && !isLockedContact(founderData.linkedinUrl)}
                       fallback={!isSignedIn ? (
                         <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
                           <div className="flex items-center gap-3 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-2.5 cursor-pointer hover:bg-[var(--wisteria)]/20 transition-colors">
@@ -380,7 +382,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                     <ContactInfoGate
                       feature="Email Addresses"
                       description="Upgrade to access email addresses and generate personalized outreach messages."
-                      bypassGate={anonFreePreview}
+                      bypassGate={anonFreePreview && !isLockedContact(null, founderData.emailHref)}
                       fallback={!isSignedIn ? (
                         <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
                           <div className="flex items-center gap-3 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-2.5 cursor-pointer hover:bg-[var(--wisteria)]/20 transition-colors">
@@ -586,6 +588,14 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
               <span className="text-[10px] text-neutral-600 hidden sm:inline">Unlock all features</span>
             </div>
           ) : null}
+          {isSignedIn && onOutreach && (
+            <button
+              onClick={onOutreach}
+              className="focus-ring rounded-lg px-3 py-1.5 text-xs font-semibold border border-[var(--wisteria)]/40 text-[var(--wisteria)] hover:bg-[var(--wisteria)]/10"
+            >
+              Generate Outreach
+            </button>
+          )}
         </div>
       </div>
       <PaywallModal

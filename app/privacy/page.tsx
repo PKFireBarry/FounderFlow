@@ -1,5 +1,6 @@
 import Navigation from '../components/Navigation';
 import Footer from '../components/Footer';
+import OnThisPage, { type TocItem } from '../blog/OnThisPage';
 import { socialMetadata } from '../../lib/social-metadata';
 
 export const metadata = {
@@ -9,16 +10,34 @@ export const metadata = {
   ...socialMetadata({ title: "Privacy Policy | FounderFlow", description: "How FounderFlow collects, uses and protects your data, how directory listings of non-users are handled, and how to request correction or removal.", path: "/privacy" }),
 };
 
+// Same titles as the section headings below, in order.
+const toc: TocItem[] = [
+  { id: 'section-1', title: '1. Information We Collect' },
+  { id: 'section-2', title: '2. How We Use Your Data' },
+  { id: 'section-3', title: '3. AI Processing Disclosure' },
+  { id: 'section-4', title: '4. Third-Party Services' },
+  { id: 'section-5', title: '5. Data Retention' },
+  { id: 'section-6', title: '6. Data Security' },
+  { id: 'section-7', title: '7. Your Rights' },
+  { id: 'section-8', title: '8. Directory Listings (Non-Users)' },
+  { id: 'section-9', title: '9. No Sale of Data' },
+  { id: 'section-10', title: "10. Children's Privacy" },
+  { id: 'section-11', title: '11. Changes to This Policy' },
+  { id: 'section-12', title: '12. Contact' },
+];
+
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-neutral-300">
+    <div className="min-h-screen text-neutral-300">
       <Navigation />
-      <div className="mx-auto max-w-3xl px-6 py-20">
-        <h1 className="text-3xl font-bold text-white mb-2">Privacy Policy</h1>
-        <p className="text-sm text-neutral-500 mb-12">Last updated: March 16, 2026</p>
+      <main className="mx-auto max-w-7xl px-4 pt-10 pb-16 sm:pt-14">
+        <h1 className="text-3xl sm:text-4xl font-bold text-white mb-2">Privacy Policy</h1>
+        <p className="text-sm text-neutral-400 mb-8 lg:mb-10">Last updated: March 16, 2026</p>
 
-        <div className="space-y-10 text-sm leading-relaxed">
-          <section>
+        <div className="reading-layout">
+        <OnThisPage items={toc} />
+        <div className="reading-body">
+          <section id="section-1" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">1. Information We Collect</h2>
             <p className="mb-3">We collect the following types of information:</p>
             <ul className="list-disc list-inside space-y-2 text-neutral-400">
@@ -45,7 +64,7 @@ export default function PrivacyPage() {
             </ul>
           </section>
 
-          <section>
+          <section id="section-2" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">2. How We Use Your Data</h2>
             <p className="mb-3">We use your information to:</p>
             <ul className="list-disc list-inside space-y-1 text-neutral-400">
@@ -57,7 +76,7 @@ export default function PrivacyPage() {
             </ul>
           </section>
 
-          <section>
+          <section id="section-3" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">3. AI Processing Disclosure</h2>
             <p>
               To generate personalized outreach messages, your profile information and resume data
@@ -77,7 +96,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-4" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">4. Third-Party Services</h2>
             <p className="mb-3">We use the following third-party services to operate the platform:</p>
             <ul className="list-disc list-inside space-y-2 text-neutral-400">
@@ -104,7 +123,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-5" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">5. Data Retention</h2>
             <p>
               We retain your data for as long as your account is active or as needed to provide the
@@ -113,7 +132,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-6" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">6. Data Security</h2>
             <p>
               We implement reasonable technical and organizational measures to protect your personal
@@ -123,7 +142,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-7" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">7. Your Rights</h2>
             <p className="mb-3">You have the right to:</p>
             <ul className="list-disc list-inside space-y-1 text-neutral-400">
@@ -141,7 +160,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-8" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">8. Directory Listings (Non-Users)</h2>
             <p className="mb-3">
               FounderFlow&apos;s directory includes contact information — such as a name, work email,
@@ -159,7 +178,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-9" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">9. No Sale of Data</h2>
             <p>
               We do not sell, rent, or trade your personal data to third parties. Your data is used
@@ -167,7 +186,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-10" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">10. Children&apos;s Privacy</h2>
             <p>
               FounderFlow is not intended for use by individuals under the age of 18. We do not
@@ -177,7 +196,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-11" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">11. Changes to This Policy</h2>
             <p>
               We may update this Privacy Policy from time to time. We will notify users of material
@@ -186,7 +205,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section>
+          <section id="section-12" className="reading-section">
             <h2 className="text-lg font-semibold text-white mb-3">12. Contact</h2>
             <p>
               If you have any questions about this Privacy Policy, please contact us at{" "}
@@ -196,7 +215,8 @@ export default function PrivacyPage() {
             </p>
           </section>
         </div>
-      </div>
+        </div>
+      </main>
       <Footer />
     </div>
   );

@@ -4,11 +4,13 @@ import { useUser } from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
 import { clientDb, collection, query, where, getDocs, doc, updateDoc, deleteDoc } from '@/lib/firebase/user-data';
 import Navigation from '../components/Navigation';
+import PageLoading from '../components/PageLoading';
 import OutreachHistoryModal from '../components/OutreachHistoryModal';
 import { useToast } from '../hooks/useToast';
 import { useSubscription } from '../hooks/useSubscription';
 import PaywallModal from '../components/PaywallModal';
 import { isValidActionableUrl } from '../../lib/url-validation';
+import { openOutreachChannel } from '../../lib/followups';
 
 interface OutreachRecord {
   id: string;
@@ -77,6 +79,12 @@ const getSubjectFromMessage = (message: string): string => {
   return firstLine.length > 50 ? firstLine.substring(0, 47) + '...' : firstLine;
 };
 
+// The card already shows the subject as its title, so the preview starts at the message itself.
+const getPreview = (message: string): string => {
+  const body = (message || '').replace(/^\s*Subject:.*(\r?\n)+/i, '').trim();
+  return body.length > 100 ? body.slice(0, 97) + '...' : body;
+};
+
 const groupOutreachByFounder = (records: any[]): any[] => {
   const grouped = new Map<string, any[]>();
 
@@ -116,7 +124,7 @@ const groupOutreachByFounder = (records: any[]): any[] => {
 
 
 export default function OutreachBoard() {
-  const { isSignedIn, user } = useUser();
+  const { isSignedIn, isLoaded, user } = useUser();
   const { isPaid, loading: subscriptionLoading } = useSubscription();
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -128,6 +136,8 @@ export default function OutreachBoard() {
   const [selectedRecord, setSelectedRecord] = useState<any>(null);
   const [draggedItem, setDraggedItem] = useState<any>(null);
   const [showPaywall, setShowPaywall] = useState(false);
+  // Which stage the phone and tablet layout is showing, per channel.
+  const [chosenStage, setChosenStage] = useState<Record<string, string>>({});
   const { success, error, ToastContainer } = useToast();
 
   const fetchOutreachData = async () => {
@@ -221,6 +231,12 @@ export default function OutreachBoard() {
       stopPolling();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
+  }, [isSignedIn, user?.id]);
+
+  // Show answers given in the reminders, or changes made in another tab, right away
+  useEffect(() => {
+    if (!isSignedIn || !user?.id) return;
+    return openOutreachChannel(fetchOutreachData).close;
   }, [isSignedIn, user?.id]);
 
   const updateStageInFirebase = async (recordId: string, newStage: string, allRecordIds: string[] = []) => {
@@ -329,49 +345,54 @@ export default function OutreachBoard() {
 
     const itemId = e.dataTransfer.getData('text/plain');
 
-    if (draggedItem && draggedItem.id === itemId && draggedItem.stage !== newStage) {
-      setUpdating(true);
-      try {
-        // Get all record IDs for this founder (if grouped)
-        const allRecordIds = draggedItem.outreachHistory
-          ? draggedItem.outreachHistory.map((record: any) => record.id)
-          : [itemId];
-
-        // Update in Firebase
-        await updateStageInFirebase(itemId, newStage, allRecordIds);
-
-        // Update local state immediately for better UX
-        const updatedRecords = records.map(record => {
-          if (record.id === itemId) {
-            return {
-              ...record,
-              stage: newStage,
-              // Update all records in history too
-              outreachHistory: record.outreachHistory?.map((historyRecord: any) => ({
-                ...historyRecord,
-                stage: newStage
-              }))
-            };
-          }
-          return record;
-        });
-        setRecords(updatedRecords);
-
-        // Refresh data from database after a short delay to ensure consistency
-        setTimeout(() => {
-          fetchOutreachData();
-        }, 2000);
-
-      } catch (err) {
-        // Error already handled in updateStageInFirebase
-        // Revert local state on error
-        fetchOutreachData();
-      } finally {
-        setUpdating(false);
-      }
+    if (draggedItem && draggedItem.id === itemId) {
+      await moveRecord(draggedItem, newStage);
     }
 
     setDraggedItem(null);
+  };
+
+  const moveRecord = async (item: any, newStage: string) => {
+    if (item.stage === newStage) return;
+    setUpdating(true);
+    try {
+      // Get all record IDs for this founder (if grouped)
+      const allRecordIds = item.outreachHistory
+        ? item.outreachHistory.map((record: any) => record.id)
+        : [item.id];
+
+      // Update in Firebase
+      await updateStageInFirebase(item.id, newStage, allRecordIds);
+
+      // Update local state immediately for better UX
+      setRecords(prev => prev.map(record => record.id === item.id
+        ? {
+          ...record,
+          stage: newStage,
+          // Update all records in history too
+          outreachHistory: record.outreachHistory?.map((historyRecord: any) => ({
+            ...historyRecord,
+            stage: newStage
+          }))
+        }
+        : record
+      ));
+
+      // Lets the follow-up reminders refresh
+      window.dispatchEvent(new Event('outreach:changed'));
+
+      // Refresh data from database after a short delay to ensure consistency
+      setTimeout(() => {
+        fetchOutreachData();
+      }, 2000);
+
+    } catch (err) {
+      // Error already handled in updateStageInFirebase
+      // Revert local state on error
+      fetchOutreachData();
+    } finally {
+      setUpdating(false);
+    }
   };
 
   const getStageColor = (stage: string) => {
@@ -387,8 +408,14 @@ export default function OutreachBoard() {
     return colorMap[stage] || 'bg-[#a6a7b4]';
   };
 
+  // Email conversations can be marked ghosted by a follow-up reminder; show that column when one is.
+  const stagesFor = (channel: string) => {
+    if (channel !== 'email') return LINKEDIN_STAGES;
+    return records.some(r => r.channel === 'email' && r.stage === 'ghosted') ? [...EMAIL_STAGES, 'ghosted'] : EMAIL_STAGES;
+  };
+
   const countByStage = (channel: string) => {
-    const stages = channel === 'email' ? EMAIL_STAGES : LINKEDIN_STAGES;
+    const stages = stagesFor(channel);
     const counts = Object.fromEntries(stages.map(s => [s, 0]));
     records.filter(x => x.channel === channel).forEach(x => {
       counts[x.stage] = (counts[x.stage] || 0) + 1;
@@ -397,7 +424,7 @@ export default function OutreachBoard() {
   };
 
   const renderStatsBar = (channel: string) => {
-    const stages = channel === 'email' ? EMAIL_STAGES : LINKEDIN_STAGES;
+    const stages = stagesFor(channel);
     const counts = countByStage(channel);
 
     return (
@@ -431,6 +458,7 @@ export default function OutreachBoard() {
       setRecords(prev => prev.filter(record => record.id !== recordId));
 
       success('Outreach record deleted successfully');
+      window.dispatchEvent(new Event('outreach:changed'));
 
       // Refresh data after short delay
       setTimeout(() => {
@@ -445,43 +473,16 @@ export default function OutreachBoard() {
     }
   };
 
-  const renderKanbanBoard = (channel: string) => {
-    const stages = channel === 'email' ? EMAIL_STAGES : LINKEDIN_STAGES;
-    const channelRecords = records.filter(r => r.channel === channel);
+  const stageOptions = (channel: string) =>
+    channel === 'email' ? [...EMAIL_STAGES, 'ghosted'] : LINKEDIN_STAGES;
 
-    return (
-      <div className="kanban-container">
-        <div data-tour="tour-kanban-cols" className={`kanban-board ${stages.length === 5 ? 'columns-5' : 'columns-4'}`}>
-          {stages.map(stage => (
-            <div key={stage} className="kanban-col rounded-2xl" data-stage={stage} data-channel={channel}>
-              {/* Column Header */}
-              <div className="kanban-col-header flex items-center justify-between rounded-t-2xl">
-                <div className="flex items-center gap-2">
-                  <div className={`w-3 h-3 rounded-full ${getStageColor(stage)}`}></div>
-                  <span className="text-sm font-semibold text-white">{STAGE_DISPLAY_NAMES[stage] || stage}</span>
-                </div>
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/10 text-xs font-medium text-neutral-300">
-                  {channelRecords.filter(r => r.stage === stage).length}
-                </span>
-              </div>
-
-              {/* Drop Zone */}
-              <div
-                className="min-h-[500px] p-4 rounded-xl border-2 border-dashed border-white/10 bg-white/2 transition-all duration-200 ease-in-out"
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={(e) => handleDrop(e, stage)}
-              >
-                <div className="space-y-4" style={{ gap: '1rem', display: 'flex', flexDirection: 'column' }}>
-                  {channelRecords
-                    .filter(record => record.stage === stage)
-                    .map(record => (
+  const renderCard = (record: any, stacked = false) => (
                       <article
                         key={record.id}
-                        className="kanban-card group relative bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-lg hover:scale-[1.02] transition-all duration-300 cursor-move select-none dark:bg-[#1a1b23] dark:border-white/10"
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, record)}
-                        onDragEnd={handleDragEnd}
+                        className={`kanban-card group relative bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-lg transition-all duration-300 select-none dark:bg-[#1a1b23] dark:border-white/10 ${stacked ? 'board-card-stacked' : 'hover:scale-[1.02] cursor-move'}`}
+                        draggable={!stacked}
+                        onDragStart={stacked ? undefined : (e) => handleDragStart(e, record)}
+                        onDragEnd={stacked ? undefined : handleDragEnd}
                       >
                         {/* Delete Button */}
                         <button
@@ -489,8 +490,9 @@ export default function OutreachBoard() {
                             e.stopPropagation();
                             handleDeleteRecord(record.id);
                           }}
-                          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 w-6 h-6 rounded-full bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center z-10"
+                          className={`absolute top-2 right-2 ${stacked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'} transition-opacity duration-200 w-6 h-6 rounded-full bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center z-10`}
                           title="Delete outreach"
+                          aria-label="Delete outreach"
                         >
                           <svg className="w-3 h-3 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -503,11 +505,11 @@ export default function OutreachBoard() {
                             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-semibold text-sm flex-shrink-0">
                               {record.initials}
                             </div>
-                            <div className="flex-1 min-w-0">
-                              <h3 className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                            <div className="flex-1 min-w-0 pr-4">
+                              <h3 className="text-sm font-semibold text-gray-900 dark:text-white line-clamp-2">
                                 {record.name}
                               </h3>
-                              <p className="text-xs text-gray-500 dark:text-neutral-400 truncate">
+                              <p className="text-xs text-gray-500 dark:text-neutral-400 line-clamp-2">
                                 {record.company}
                               </p>
                             </div>
@@ -552,10 +554,32 @@ export default function OutreachBoard() {
                               {record.subject || 'View Message'}
                             </div>
                             <div className="text-xs text-gray-600 dark:text-neutral-300 line-clamp-2">
-                              {record.message?.length > 100 ? record.message.slice(0, 97) + '...' : record.message}
+                              {getPreview(record.message)}
                             </div>
                           </button>
 
+
+                          {/* Dragging doesn't work by touch, so the narrow layout uses a menu */}
+                          {stacked && (
+                            <label className="flex items-center gap-2 text-xs text-neutral-400">
+                              <span className="font-medium flex-shrink-0">Move to:</span>
+                              <select
+                                value={record.stage}
+                                disabled={updating}
+                                onChange={(e) => {
+                                  setChosenStage(prev => ({ ...prev, [record.channel]: prev[record.channel] ?? record.stage }));
+                                  moveRecord(record, e.target.value);
+                                }}
+                                className="focus-ring flex-1 rounded-lg px-2 py-1.5 text-sm"
+                              >
+                                {stageOptions(record.channel).map(stage => (
+                                  <option key={stage} value={stage} className="text-neutral-900">
+                                    {STAGE_DISPLAY_NAMES[stage]}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
 
                           {/* Date Footer */}
                           <div className="mt-3 pt-3 border-t border-gray-200 dark:border-white/10">
@@ -573,7 +597,78 @@ export default function OutreachBoard() {
                           </div>
                         </div>
                       </article>
-                    ))}
+  );
+
+  // Phones and tablets: pick a stage, then see its conversations in a list.
+  const renderStageList = (channel: string) => {
+    const stages = stagesFor(channel);
+    const counts = countByStage(channel);
+    const channelRecords = records.filter(r => r.channel === channel);
+    const selected = chosenStage[channel] ?? stages.find(stage => counts[stage] > 0) ?? stages[0];
+    const shown = channelRecords.filter(r => r.stage === selected);
+
+    return (
+      <div className="outreach-stacked">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Stage">
+          {stages.map(stage => (
+            <button
+              key={stage}
+              type="button"
+              aria-pressed={stage === selected}
+              onClick={() => setChosenStage(prev => ({ ...prev, [channel]: stage }))}
+              className={`focus-ring rounded-xl border px-3 py-2 flex items-center gap-2 ${stage === selected ? 'border-[var(--lavender-web)] bg-white/10' : 'border-white/10 bg-white/[0.03]'}`}
+            >
+              <span className={`stat-dot ${getStageColor(stage)}`}></span>
+              <span className="text-[13px] text-neutral-200">{STAGE_DISPLAY_NAMES[stage]}</span>
+              <span className="text-[13px] font-semibold text-white">{counts[stage] || 0}</span>
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <p className="py-10 text-center text-sm text-neutral-400">Loading...</p>
+        ) : shown.length === 0 ? (
+          <p className="py-10 text-center text-sm text-neutral-400">Nothing in {STAGE_DISPLAY_NAMES[selected]} yet.</p>
+        ) : (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 items-start">
+            {shown.map(record => renderCard(record, true))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderKanbanBoard = (channel: string) => {
+    const stages = stagesFor(channel);
+    const channelRecords = records.filter(r => r.channel === channel);
+
+    return (
+      <div className="kanban-container outreach-board">
+        <div data-tour="tour-kanban-cols" className={`kanban-board columns-${stages.length}`}>
+          {stages.map(stage => (
+            <div key={stage} className="kanban-col rounded-2xl" data-stage={stage} data-channel={channel}>
+              {/* Column Header */}
+              <div className="kanban-col-header flex items-center justify-between rounded-t-2xl">
+                <div className="flex items-center gap-2">
+                  <div className={`w-3 h-3 rounded-full ${getStageColor(stage)}`}></div>
+                  <span className="text-sm font-semibold text-white">{STAGE_DISPLAY_NAMES[stage] || stage}</span>
+                </div>
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/10 text-xs font-medium text-neutral-300">
+                  {channelRecords.filter(r => r.stage === stage).length}
+                </span>
+              </div>
+
+              {/* Drop Zone */}
+              <div
+                className="min-h-[500px] p-4 rounded-xl border-2 border-dashed border-white/10 bg-white/2 transition-all duration-200 ease-in-out"
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={(e) => handleDrop(e, stage)}
+              >
+                <div className="space-y-4" style={{ gap: '1rem', display: 'flex', flexDirection: 'column' }}>
+                  {channelRecords
+                    .filter(record => record.stage === stage)
+                    .map(record => renderCard(record))}
 
                   {/* Empty State */}
                   {channelRecords.filter(record => record.stage === stage).length === 0 && (
@@ -592,6 +687,8 @@ export default function OutreachBoard() {
       </div>
     );
   };
+
+  if (!isLoaded) return <PageLoading />;
 
   if (!isSignedIn) {
     return (
@@ -709,23 +806,7 @@ export default function OutreachBoard() {
       }}>
         <Navigation />
 
-        {/* Mobile message */}
-        <div className="block xl:hidden">
-          <div className="flex items-center justify-center min-h-[calc(100vh-4rem)]">
-            <div className="text-center max-w-md mx-auto p-6">
-              <div className="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-blue-500 flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                </svg>
-              </div>
-              <h1 className="text-2xl font-semibold text-white mb-2">Desktop Only</h1>
-              <p className="text-[#ccceda] mb-6">The outreach board is designed for desktop use. Please use a larger screen to access this feature.</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Desktop content — xl+ only, matching the "Desktop Only" gate above (no 1024–1279 overlap) */}
-        <div className="hidden xl:block">
+        <div>
           {/* Page header */}
           <header className="mx-auto max-w-6xl px-4 pt-5 sm:pt-7">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -788,21 +869,23 @@ export default function OutreachBoard() {
 
           {/* Stats Bar */}
           {(currentTab === 'email' || currentTab === 'linkedin') && (
-            <div className="mx-auto max-w-6xl px-4 pt-4">
+            <div className="outreach-wide mx-auto max-w-6xl px-4 pt-4">
               {renderStatsBar(currentTab)}
             </div>
           )}
 
           {/* Boards */}
-          <main className="w-full px-4 py-6 sm:py-8 overflow-x-auto flex justify-center">
+          <main className="w-full px-4 py-4 sm:py-8">
             {currentTab === 'email' && (
-              <section id="tab-email" role="tabpanel" aria-labelledby="tab-email-btn">
-                {renderKanbanBoard('email')}
+              <section id="tab-email" role="tabpanel" aria-labelledby="tab-email-btn" className="mx-auto max-w-[1400px]">
+                <div className="outreach-wide">{renderKanbanBoard('email')}</div>
+                {renderStageList('email')}
               </section>
             )}
             {currentTab === 'linkedin' && (
-              <section id="tab-linkedin" role="tabpanel" aria-labelledby="tab-linkedin-btn">
-                {renderKanbanBoard('linkedin')}
+              <section id="tab-linkedin" role="tabpanel" aria-labelledby="tab-linkedin-btn" className="mx-auto max-w-[1400px]">
+                <div className="outreach-wide">{renderKanbanBoard('linkedin')}</div>
+                {renderStageList('linkedin')}
               </section>
             )}
             {currentTab === 'analytics' && (

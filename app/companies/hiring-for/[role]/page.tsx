@@ -1,14 +1,19 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import Link from 'next/link';
-import { getRoleHubBySlug } from '../../../../lib/companies';
+import { listCompanyCards, getRoleHubBySlug } from '../../../../lib/companies';
 import Navigation from '../../../components/Navigation';
 import Footer from '../../../components/Footer';
+import CompanyCardLink from '../../CompanyCardLink';
+import { HIRING_NOW_DAYS, formatDay, isRecent, todayDay } from '../../dates';
+import { CARD_GRID } from '../../styles';
 import { socialMetadata } from '@/lib/social-metadata';
 
 // Rendered per request so every response carries that request's CSP nonce
 // (see middleware.ts). The data itself is still cached in lib/companies.ts.
 export const dynamic = 'force-dynamic';
+
+const MAX_OLDER_CARDS = 96;
 
 export async function generateMetadata({ params }: { params: Promise<{ role: string }> }): Promise<Metadata> {
   const { role } = await params;
@@ -42,35 +47,81 @@ export default async function RoleHubPage({ params }: { params: Promise<{ role: 
     ],
   };
 
+  const today = todayDay();
+  const companies = (await listCompanyCards())
+    .flatMap(({ keywordDays, ...card }) => {
+      const i = card.keywords.indexOf(hub.role);
+      return i < 0 ? [] : [{ card, day: keywordDays[i] }];
+    })
+    .sort((a, b) => b.day - a.day);
+  const hiringNow = companies.filter((c) => isRecent(c.day, today));
+  const older = companies.slice(hiringNow.length);
+  // The biggest roles have hundreds of older companies: past the newest, a plain
+  // link and date each keeps every one reachable without a heavy page.
+  const olderCards = older.slice(0, MAX_OLDER_CARDS);
+  const olderLinks = older.slice(MAX_OLDER_CARDS);
+
   return (
-    <div className="min-h-screen text-white">
+    <div className="flex min-h-screen flex-col text-white">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Navigation />
-      <div className="max-w-4xl mx-auto px-4 pt-6 pb-16">
-        <p className="text-sm text-neutral-500 mb-2">
-          <Link href="/companies/hiring-for" className="hover:text-neutral-300 transition-colors">Browse by Role</Link>
-        </p>
-        <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">{hub.role} roles</h1>
-        <p className="text-sm text-neutral-400 mb-8">
-          {hub.companies.length} early-stage {hub.companies.length === 1 ? 'startup' : 'startups'} currently looking to fill {hub.role} roles.
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-8 2xl:max-w-[2160px]">
+        <Link href="/companies/hiring-for" className="mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-400 transition-colors hover:text-white">
+          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+          Browse by Role
+        </Link>
+        <h1 className="text-2xl sm:text-3xl">{hub.role} roles</h1>
+        <p className="mb-6 mt-1.5 text-sm text-neutral-400">
+          {companies.length.toLocaleString('en-US')} early-stage {companies.length === 1 ? 'startup has' : 'startups have'} listed {hub.role} roles
+          {' · '}
+          {hiringNow.length > 0 ? (
+            <span style={{ color: '#6ee7b7' }}>{hiringNow.length.toLocaleString('en-US')} in the last {HIRING_NOW_DAYS} days</span>
+          ) : `none in the last ${HIRING_NOW_DAYS} days`}
         </p>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          {hub.companies.map((company) => (
-            <Link
-              key={company.slug}
-              href={`/companies/${company.slug}`}
-              className="rounded-lg p-4 transition-colors hover:bg-white/5"
-              style={{ border: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.02)' }}
-            >
-              <div className="text-sm font-medium text-white">{company.displayName}</div>
-              {company.bestCompanyInfo && (
-                <div className="mt-1 text-xs text-neutral-500 line-clamp-2">{company.bestCompanyInfo}</div>
-              )}
-            </Link>
-          ))}
-        </div>
-      </div>
+        {hiringNow.length > 0 && (
+          <section className="mb-10">
+            <h2 className="mb-3 text-base">
+              <span aria-hidden="true" className="mr-2 inline-block h-2 w-2 rounded-full align-middle" style={{ background: '#34d399' }} />
+              Hiring now
+              <span className="ml-2.5 text-xs font-normal tracking-normal text-neutral-500">Posted in the last {HIRING_NOW_DAYS} days</span>
+            </h2>
+            <div className={CARD_GRID}>
+              {hiringNow.map(({ card, day }) => (
+                <CompanyCardLink key={card.slug} company={card} today={today} roleDay={day} roleLabel={hub.role} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {older.length > 0 && (
+          <section>
+            <h2 className="mb-3 text-base">
+              Older listings
+              <span className="ml-2.5 text-xs font-normal tracking-normal text-neutral-500">Newest first. They may have filled the role.</span>
+            </h2>
+            <div className={CARD_GRID}>
+              {olderCards.map(({ card, day }) => (
+                <CompanyCardLink key={card.slug} company={card} today={today} roleDay={day} roleLabel={hub.role} />
+              ))}
+            </div>
+            {olderLinks.length > 0 && (
+              <ul className="mt-6 grid gap-x-6 border-t border-white/6 pt-4 text-sm grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))]">
+                {olderLinks.map(({ card, day }) => (
+                  <li key={card.slug}>
+                    <a href={`/companies/${card.slug}`} className="flex items-baseline justify-between gap-3 border-b border-white/5 py-2 text-[#ccceda] hover:text-white">
+                      <span className="truncate">{card.name}</span>
+                      {day > 0 && <span className="flex-shrink-0 text-xs tabular-nums text-neutral-500">{formatDay(day)}</span>}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+      </main>
       <Footer />
     </div>
   );

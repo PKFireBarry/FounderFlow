@@ -35,28 +35,33 @@ const posts: PostSummary[] = [
 
 export default function BlogIndexPage() {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-neutral-300">
+    <div className="flex min-h-screen flex-col text-neutral-300">
       <Navigation />
-      <div className="mx-auto max-w-3xl px-6 py-20">
-        <h1 className="text-3xl font-bold text-white mb-2">Blog</h1>
-        <p className="text-sm text-neutral-500 mb-12">Notes from building FounderFlow.</p>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-10 pb-16 sm:pt-14">
+        <h1 className="text-3xl sm:text-4xl font-bold text-white mb-2">Blog</h1>
+        <p className="text-base text-neutral-400 mb-8 lg:mb-10">Notes from building FounderFlow.</p>
 
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           {posts.map((post) => (
             <Link
               key={post.slug}
               href={`/blog/${post.slug}`}
-              className="block rounded-xl border border-white/10 bg-[#11121b] p-5 hover:border-white/20 transition-colors"
+              className="group grid gap-3 rounded-2xl border border-white/10 bg-[#11121b] p-5 transition-all hover:border-[var(--wisteria)]/40 hover:bg-[#141522] sm:p-8 lg:grid-cols-[12rem_minmax(0,1fr)_auto] lg:items-center lg:gap-8"
             >
-              <h2 className="text-lg font-semibold text-white mb-1.5">{post.title}</h2>
-              <p className="text-sm text-neutral-400 leading-relaxed mb-2">{post.description}</p>
-              <time dateTime={post.publishedDate} className="text-xs text-neutral-600">
+              <time dateTime={post.publishedDate} className="text-sm text-[var(--wisteria)]">
                 {new Date(`${post.publishedDate}T00:00:00`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
               </time>
+              <div className="max-w-[48rem]">
+                <h2 className="text-xl sm:text-2xl font-semibold text-white mb-2">{post.title}</h2>
+                <p className="text-base leading-relaxed! text-neutral-300">{post.description}</p>
+              </div>
+              <svg aria-hidden="true" className="hidden h-6 w-6 text-neutral-500 transition-all group-hover:translate-x-1 group-hover:text-[var(--lavender-web)] lg:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
             </Link>
           ))}
         </div>
-      </div>
+      </main>
       <Footer />
     </div>
   );

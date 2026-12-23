@@ -69,28 +69,23 @@ export default function GenerationLoadingOverlay({ isLoading }: GenerationLoadin
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center">
-      <div className="bg-[#18192a] border border-purple-500/30 rounded-2xl p-8 max-w-lg w-full mx-4 text-center">
-        {/* Animated spinner */}
-        <div className="relative w-16 h-16 mx-auto mb-6">
-          <div className="absolute inset-0 border-4 border-purple-500/20 rounded-full"></div>
-          <div className="absolute inset-0 border-4 border-transparent border-t-purple-500 rounded-full animate-spin"></div>
-          <div
-            className="absolute inset-2 border-4 border-transparent border-t-cyan-400 rounded-full animate-spin"
-            style={{ animationDirection: 'reverse', animationDuration: '1.5s' }}
-          ></div>
+    <div className="modal-backdrop flex items-center justify-center p-4">
+      <div className="modal-content card-elevated p-6 sm:p-8 max-w-lg w-full text-center">
+        {/* Three-ring spinner */}
+        <div className="spinner-premium mx-auto mb-6">
+          <div className="inner"></div>
         </div>
 
         {/* Current saying */}
-        <p className="text-lg text-purple-200 font-medium mb-4 min-h-[28px]">
+        <p className="text-lg text-[var(--lavender-web)] font-medium mb-4 min-h-[28px]">
           {loadingSayings[currentSayingIndex]}
         </p>
 
         {/* Progress bar */}
         <div className="w-full mb-3">
-          <div className="h-2 bg-[#0f1015] rounded-full overflow-hidden">
+          <div className="h-2 bg-white/5 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-purple-500 to-cyan-400 rounded-full transition-all duration-1000 ease-linear"
+              className="h-full bg-gradient-to-r from-[var(--wisteria)] to-[var(--lavender-web)] rounded-full transition-all duration-1000 ease-linear"
               style={{ width: `${(elapsedTime / MAX_GENERATION_TIME) * 100}%` }}
             ></div>
           </div>
@@ -102,7 +97,7 @@ export default function GenerationLoadingOverlay({ isLoading }: GenerationLoadin
           <span>~{Math.max(0, MAX_GENERATION_TIME - elapsedTime)}s remaining</span>
         </div>
 
-        <p className="text-sm text-neutral-500 mt-4">
+        <p className="text-sm text-neutral-400 mt-4">
           Generating your personalized message...
         </p>
       </div>

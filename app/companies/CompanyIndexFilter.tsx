@@ -1,191 +1,374 @@
 "use client";
 
-import { useState, useMemo } from 'react';
-import Link from 'next/link';
-import { CompanyRecord } from '../../lib/companies';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import type { CompanyCard } from '../../lib/companies';
+import CompanyCardLink from './CompanyCardLink';
+import { COMPANY_KINDS, ROLE_TYPES } from './categories';
+import { HIRING_NOW_DAYS, isRecent } from './dates';
+import { useToday } from './Freshness';
+import { CARD_GRID } from './styles';
 
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const PAGE_SIZE = 48;
+const STATE_KEY = 'companies-list-state';
 
-interface Props {
-  companies: CompanyRecord[];
+const letterOf = (name: string) => {
+  const first = name.trim().charAt(0).toUpperCase();
+  return first >= 'A' && first <= 'Z' ? first : '#';
+};
+
+type Sort = 'newest' | 'name' | 'roles';
+
+interface View {
+  query: string;
+  now: boolean;
+  type: string;
+  kind: string;
+  letter: string;
+  sort: Sort;
+  page: number;
 }
 
-export default function CompanyIndexFilter({ companies }: Props) {
-  const [query, setQuery] = useState('');
-  const [activeLetter, setActiveLetter] = useState('');
+const START: View = { query: '', now: false, type: '', kind: '', letter: '', sort: 'newest', page: 1 };
 
-  // Every company renders as a real <Link> from the start — previously this sliced
-  // down to 60 behind a "Load more" button, which meant only 60/2,091 companies ever
-  // had a crawlable link pointing at them (confirmed by an SEO audit: this component
-  // is a client component, so its *initial* render state is what search engines see
-  // in the server-rendered HTML, not whatever a visitor clicks their way to after).
-  const filtered = useMemo(() => {
-    let list = companies;
-    if (query.trim()) {
-      const q = query.toLowerCase().trim();
-      list = list.filter(c => c.displayName.toLowerCase().includes(q));
-    } else if (activeLetter) {
-      list = list.filter(c => c.displayName.toUpperCase().startsWith(activeLetter));
-    }
-    return list;
-  }, [companies, query, activeLetter]);
+interface Props {
+  companies: CompanyCard[];
+  /** The server's day, so the first render matches the page it sent. */
+  today: number;
+}
 
-  const handleLetter = (l: string) => {
-    setActiveLetter(prev => prev === l ? '' : l);
-    setQuery('');
+export default function CompanyIndexFilter({ companies, today: serverToday }: Props) {
+  const today = useToday(serverToday);
+  const [view, setView] = useState<View>(START);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef(view);
+  useEffect(() => { viewRef.current = view; }, [view]);
+
+  // Opening a company and coming back returns to the same filters, page and place.
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(STATE_KEY);
+      if (!saved) return;
+      sessionStorage.removeItem(STATE_KEY);
+      const { scroll, ...rest } = JSON.parse(saved);
+      setView({ ...START, ...rest });
+      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, Number(scroll) || 0)));
+    } catch { /* storage blocked: start fresh */ }
+  }, []);
+  const remember = useCallback(() => {
+    try {
+      sessionStorage.setItem(STATE_KEY, JSON.stringify({ ...viewRef.current, scroll: window.scrollY }));
+    } catch { /* storage blocked */ }
+  }, []);
+
+  const change = (patch: Partial<View>) => setView((v) => ({ ...v, page: 1, ...patch }));
+
+  const haystacks = useMemo(
+    () => companies.map((c) => `${c.name} ${c.blurb ?? ''} ${c.keywords.join(' ')}`.toLowerCase()),
+    [companies]
+  );
+
+  const query = useDeferredValue(view.query);
+  const { now, type, kind, letter, sort } = view;
+
+  const { list, typeCounts, kindCounts, nowCount } = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const list: CompanyCard[] = [];
+    const typeCounts: Record<string, number> = {};
+    const kindCounts: Record<string, number> = {};
+    let nowCount = 0;
+
+    companies.forEach((c, i) => {
+      if (letter && letterOf(c.name) !== letter) return;
+      if (!words.every((w) => haystacks[i].includes(w))) return;
+      const inKind = !kind || c.kinds.includes(kind);
+      const inType = !type || type in c.types;
+      const recent = isRecent(type ? c.types[type] ?? 0 : c.newest, today);
+
+      // Each count says how many companies that button would show.
+      if (inKind) {
+        for (const [id, day] of Object.entries(c.types)) {
+          if (!now || isRecent(day, today)) typeCounts[id] = (typeCounts[id] ?? 0) + 1;
+        }
+      }
+      if (inType && (!now || recent)) {
+        for (const id of c.kinds) kindCounts[id] = (kindCounts[id] ?? 0) + 1;
+      }
+      if (inKind && inType) {
+        if (recent) nowCount++;
+        if (!now || recent) list.push(c);
+      }
+    });
+
+    const day = (c: CompanyCard) => (type ? c.types[type] ?? 0 : c.newest);
+    if (sort === 'newest') list.sort((a, b) => day(b) - day(a));
+    else if (sort === 'roles') list.sort((a, b) => b.roleCount - a.roleCount || day(b) - day(a));
+    // By name is the order they arrive in.
+    return { list, typeCounts, kindCounts, nowCount };
+  }, [companies, haystacks, query, letter, kind, type, now, sort, today]);
+
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  const page = Math.min(view.page, pages);
+  const shown = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const typeLabel = ROLE_TYPES.find((t) => t.id === type)?.label;
+  const dayOfCard = (c: CompanyCard) => (type ? c.types[type] ?? 0 : c.newest);
+  const filtered = !!(view.query || now || type || kind || letter);
+
+  const goTo = (next: number) => {
+    setView((v) => ({ ...v, page: next }));
+    resultsRef.current?.scrollIntoView({ block: 'start' });
   };
 
+  const cards = (items: CompanyCard[]) => (
+    <div className={CARD_GRID}>
+      {items.map((c) => (
+        <CompanyCardLink
+          key={c.slug}
+          company={c}
+          today={serverToday}
+          roleDay={type ? c.types[type] ?? 0 : undefined}
+          roleLabel={typeLabel}
+          onOpen={remember}
+        />
+      ))}
+    </div>
+  );
+
+  const hiring = sort === 'newest' ? shown.filter((c) => isRecent(dayOfCard(c), today)) : [];
+  const older = sort === 'newest' ? shown.slice(hiring.length) : [];
+
   return (
-    <div>
-      {/* Search + A–Z bar */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <svg
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none"
-            style={{ color: 'rgba(255,255,255,.25)' }}
-            fill="none" stroke="currentColor" viewBox="0 0 24 24"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            type="text"
-            placeholder="Search companies…"
-            value={query}
-            onChange={e => { setQuery(e.target.value); setActiveLetter(''); }}
-            className="w-full pl-8 pr-3 py-2 text-sm rounded-lg transition-colors"
+    <div className="xl:grid xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start xl:gap-6">
+      <section
+        aria-label="Filter companies"
+        className="mb-6 rounded-2xl p-3 sm:p-4 xl:sticky xl:top-20 xl:mb-0 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:[scrollbar-width:thin]"
+        style={{ border: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.03)' }}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 flex-[1_1_100%] sm:flex-[1_1_280px]">
+            <svg className="pointer-events-none absolute left-3 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            {/* paddingLeft is inline because the global input style would override the class */}
+            <input
+              type="search"
+              aria-label="Search companies"
+              placeholder="Search companies or roles"
+              value={view.query}
+              onChange={(e) => change({ query: e.target.value })}
+              className="w-full"
+              style={{ paddingLeft: '2.25rem' }}
+            />
+          </div>
+          <button
+            type="button"
+            aria-pressed={now}
+            onClick={() => change({ now: !now })}
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-colors sm:flex-none"
             style={{
-              background: 'rgba(255,255,255,.04)',
-              border: '1px solid rgba(255,255,255,.1)',
-              color: '#fff',
-              outline: 'none',
+              border: `1px solid ${now ? 'rgba(52,211,153,.45)' : 'rgba(255,255,255,.1)'}`,
+              background: now ? 'rgba(52,211,153,.14)' : 'rgba(255,255,255,.04)',
+              color: now ? '#6ee7b7' : '#ccceda',
             }}
-            onFocus={e => (e.currentTarget.style.borderColor = 'rgba(180,151,214,.4)')}
-            onBlur={e => (e.currentTarget.style.borderColor = 'rgba(255,255,255,.1)')}
-          />
+          >
+            <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: '#34d399' }} />
+            Hiring now
+            <span className="text-xs tabular-nums opacity-70">{nowCount.toLocaleString('en-US')}</span>
+          </button>
+          <select
+            aria-label="Sort companies"
+            value={sort}
+            onChange={(e) => change({ sort: e.target.value as Sort })}
+            className="h-10 flex-1 sm:flex-none"
+          >
+            <option value="newest">Newest role</option>
+            <option value="roles">Most roles</option>
+            <option value="name">Name A → Z</option>
+          </select>
         </div>
-        <div className="flex flex-wrap gap-0.5 items-center">
-          {LETTERS.map(l => (
+
+        <ChipRow title="Hiring for" categories={ROLE_TYPES} counts={typeCounts} value={type} onChange={(id) => change({ type: id })} />
+        <ChipRow title="What they do" note="from each company’s own description" categories={COMPANY_KINDS} counts={kindCounts} value={kind} onChange={(id) => change({ kind: id })} />
+
+        <div className="scrollbar-none mt-3 flex gap-0.5 overflow-x-auto border-t border-white/6 pt-2.5 xl:flex-wrap xl:overflow-visible" role="group" aria-label="First letter">
+          {LETTERS.map((l) => (
             <button
               key={l}
-              onClick={() => handleLetter(l)}
-              className="w-7 h-7 text-[11px] font-semibold rounded transition-all"
+              type="button"
+              aria-pressed={letter === l}
+              onClick={() => change({ letter: letter === l ? '' : l })}
+              className={`h-8 w-8 flex-shrink-0 rounded text-[11px] font-semibold transition-colors ${letter === l ? 'text-[var(--wisteria)]' : 'text-neutral-500 hover:text-neutral-200'}`}
               style={{
-                background: activeLetter === l ? 'rgba(180,151,214,.18)' : 'transparent',
-                color: activeLetter === l ? 'rgba(180,151,214,.9)' : 'rgba(255,255,255,.28)',
-                border: activeLetter === l ? '1px solid rgba(180,151,214,.3)' : '1px solid transparent',
-              }}
-              onMouseEnter={e => {
-                if (activeLetter !== l) (e.currentTarget as HTMLButtonElement).style.color = 'rgba(255,255,255,.65)';
-              }}
-              onMouseLeave={e => {
-                if (activeLetter !== l) (e.currentTarget as HTMLButtonElement).style.color = 'rgba(255,255,255,.28)';
+                background: letter === l ? 'rgba(180,151,214,.18)' : 'transparent',
+                border: `1px solid ${letter === l ? 'rgba(180,151,214,.3)' : 'transparent'}`,
               }}
             >
               {l}
             </button>
           ))}
-          {activeLetter && (
-            <button
-              onClick={() => setActiveLetter('')}
-              className="ml-1 text-[11px] px-2 py-1 rounded transition-colors"
-              style={{ color: 'rgba(255,255,255,.3)', border: '1px solid rgba(255,255,255,.08)' }}
-            >
-              ✕ Clear
+        </div>
+      </section>
+
+      <div className="min-w-0">
+      <div ref={resultsRef} className="scroll-mt-24">
+        <div className="mb-4 flex min-h-[24px] flex-wrap items-center justify-between gap-2 text-sm text-[#ccceda]" aria-live="polite">
+          <span>
+            {list.length.toLocaleString('en-US')} {list.length === 1 ? 'company' : 'companies'}
+            {pages > 1 && <span className="text-neutral-500"> · page {page} of {pages}</span>}
+          </span>
+          {filtered && (
+            <button type="button" onClick={() => setView({ ...START, sort })} className="text-xs font-medium text-[var(--wisteria)] transition-colors hover:text-white">
+              Clear filters
             </button>
           )}
         </div>
+
+        {list.length === 0 ? (
+          <div className="rounded-2xl px-4 py-16 text-center" style={{ border: '1px dashed rgba(255,255,255,.1)' }}>
+            <div className="text-lg text-[#ccceda]">No companies match</div>
+            <p className="mt-1 text-sm text-[#a9abb6]">
+              {now ? `Nobody here posted a matching role in the last ${HIRING_NOW_DAYS} days.` : 'Try a broader word or fewer filters.'}
+            </p>
+            <button type="button" onClick={() => (now ? change({ now: false }) : setView({ ...START, sort }))} className="btn btn-ghost btn-sm mt-4">
+              {now ? 'Include older roles' : 'Clear filters'}
+            </button>
+          </div>
+        ) : sort === 'newest' ? (
+          <div className="space-y-8">
+            {hiring.length > 0 && (
+              <section>
+                <GroupHeading recent title="Hiring now" note={`${typeLabel ? `${typeLabel} role` : 'A role'} posted in the last ${HIRING_NOW_DAYS} days`} />
+                {cards(hiring)}
+              </section>
+            )}
+            {older.length > 0 && (
+              <section>
+                <GroupHeading title="Older listings" note={`Nothing new in the last ${HIRING_NOW_DAYS} days`} />
+                {cards(older)}
+              </section>
+            )}
+          </div>
+        ) : cards(shown)}
+
+        {pages > 1 && <Pager page={page} pages={pages} onChange={goTo} />}
       </div>
 
-      {/* Results count */}
-      {(query || activeLetter) && (
-        <p className="text-xs mb-4" style={{ color: 'rgba(255,255,255,.28)' }}>
-          {filtered.length} result{filtered.length !== 1 ? 's' : ''}
-          {activeLetter ? ` starting with "${activeLetter}"` : ''}
-        </p>
-      )}
-
-      {filtered.length === 0 ? (
-        <div className="text-center py-16" style={{ color: 'rgba(255,255,255,.25)' }}>
-          <p className="text-sm">No companies found.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
-          {filtered.map(company => (
-            <Link
-              key={company.slug}
-              href={`/companies/${company.slug}`}
-              className="group flex flex-col gap-2 p-3 rounded-xl transition-all"
-              style={{
-                background: 'rgba(255,255,255,.03)',
-                border: '1px solid rgba(255,255,255,.07)',
-              }}
-              onMouseEnter={e => {
-                (e.currentTarget as HTMLAnchorElement).style.background = 'rgba(255,255,255,.06)';
-                (e.currentTarget as HTMLAnchorElement).style.borderColor = 'rgba(180,151,214,.22)';
-                (e.currentTarget as HTMLAnchorElement).style.transform = 'translateY(-2px)';
-                (e.currentTarget as HTMLAnchorElement).style.boxShadow = '0 4px 20px rgba(0,0,0,.3)';
-              }}
-              onMouseLeave={e => {
-                (e.currentTarget as HTMLAnchorElement).style.background = 'rgba(255,255,255,.03)';
-                (e.currentTarget as HTMLAnchorElement).style.borderColor = 'rgba(255,255,255,.07)';
-                (e.currentTarget as HTMLAnchorElement).style.transform = '';
-                (e.currentTarget as HTMLAnchorElement).style.boxShadow = '';
-              }}
-            >
-              <div className="flex items-center gap-2">
-                {company.domain ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`https://icons.duckduckgo.com/ip3/${company.domain}.ico`}
-                    alt=""
-                    width={18}
-                    height={18}
-                    className="rounded flex-shrink-0"
-                    style={{ opacity: 0.85 }}
-                  />
-                ) : (
-                  <div
-                    className="w-[18px] h-[18px] rounded flex-shrink-0 flex items-center justify-center text-[9px] font-bold"
-                    style={{ background: 'rgba(5,32,74,.5)', color: 'var(--lavender-web)', border: '1px solid rgba(5,32,74,.8)' }}
-                  >
-                    {company.displayName[0]?.toUpperCase()}
-                  </div>
-                )}
-                <span
-                  className="text-[13px] font-medium truncate transition-colors"
-                  style={{ color: 'rgba(255,255,255,.75)' }}
-                >
-                  {company.displayName}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
-                  style={{
-                    background: 'rgba(180,151,214,.1)',
-                    border: '1px solid rgba(180,151,214,.18)',
-                    color: 'rgba(180,151,214,.65)',
-                  }}
-                >
-                  {company.roleCount} {company.roleCount === 1 ? 'role' : 'roles'}
-                </span>
-                {company.contactCount > 0 && (
-                  <span
-                    className="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
-                    style={{
-                      background: 'rgba(255,255,255,.04)',
-                      border: '1px solid rgba(255,255,255,.07)',
-                      color: 'rgba(255,255,255,.28)',
-                    }}
-                  >
-                    {company.contactCount}
-                  </span>
-                )}
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
+      <AllCompanies companies={companies} />
+      </div>
     </div>
   );
 }
+
+function GroupHeading({ title, note, recent = false }: { title: string; note: string; recent?: boolean }) {
+  return (
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+      <h2 className="text-base">
+        {recent && <span aria-hidden="true" className="mr-2 inline-block h-2 w-2 rounded-full align-middle" style={{ background: '#34d399' }} />}
+        {title}
+      </h2>
+      <span className="text-xs text-neutral-500">{note}</span>
+    </div>
+  );
+}
+
+function ChipRow({ title, note, categories, counts, value, onChange }: {
+  title: string;
+  note?: string;
+  categories: { id: string; label: string }[];
+  counts: Record<string, number>;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="mt-3" role="group" aria-label={title}>
+      <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+        {title}
+        {note && <span className="ml-1.5 font-normal normal-case tracking-normal">{note}</span>}
+      </div>
+      <div className="scrollbar-none flex gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+        {categories.map(({ id, label }) => {
+          const on = id === value;
+          const count = counts[id] ?? 0;
+          if (!count && !on) return null;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? '' : id)}
+              className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs whitespace-nowrap transition-colors"
+              style={{
+                borderColor: on ? 'rgba(180,151,214,.5)' : 'rgba(255,255,255,.1)',
+                background: on ? 'rgba(180,151,214,.15)' : 'transparent',
+                color: on ? '#fff' : '#ccceda',
+              }}
+            >
+              {label}
+              <span className="text-[10px] tabular-nums opacity-60">{count.toLocaleString('en-US')}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Pager({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
+  const first = Math.max(1, Math.min(page - 2, pages - 4));
+  const numbers = Array.from({ length: Math.min(5, pages) }, (_, i) => first + i);
+  const button = 'min-w-9 rounded-lg px-2.5 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+  const idle = 'text-[#ccceda] enabled:hover:bg-white/5 enabled:hover:text-white';
+  return (
+    <nav aria-label="Pages" className="mt-8 flex items-center justify-center gap-1 border-t border-white/6 pt-4">
+      <button type="button" className={`${button} ${idle}`} disabled={page === 1} onClick={() => onChange(page - 1)}>Prev</button>
+      {numbers.map((n) => (
+        <button
+          key={n}
+          type="button"
+          aria-current={n === page ? 'page' : undefined}
+          onClick={() => onChange(n)}
+          className={`${button} ${n === page ? 'bg-[var(--lavender-web)] font-semibold text-black' : idle}`}
+        >
+          {n}
+        </button>
+      ))}
+      <button type="button" className={`${button} ${idle}`} disabled={page === pages} onClick={() => onChange(page + 1)}>Next</button>
+    </nav>
+  );
+}
+
+// Search engines only see what the server sends, and the grid above shows one page
+// of it. This closed list keeps a plain link to every company in the page (an SEO
+// audit found most company pages had no other link pointing at them). Closed, the
+// browser does not lay it out, so it costs far less than a card each.
+const AllCompanies = memo(function AllCompanies({ companies }: { companies: CompanyCard[] }) {
+  const groups = new Map<string, CompanyCard[]>();
+  for (const company of companies) {
+    const letter = letterOf(company.name);
+    const group = groups.get(letter);
+    if (group) group.push(company);
+    else groups.set(letter, [company]);
+  }
+  return (
+    <details className="group mt-10 rounded-2xl" style={{ border: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.02)' }}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-sm font-medium text-[#ccceda] transition-colors hover:text-white">
+        All {companies.length.toLocaleString('en-US')} companies, A to Z
+        <svg className="h-4 w-4 text-neutral-500 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </summary>
+      <div className="space-y-5 px-4 pb-5 pt-1">
+        {LETTERS.filter((l) => groups.has(l)).map((l) => (
+          <div key={l}>
+            <div className="mb-1.5 text-xs font-semibold text-[var(--wisteria)]">{l}</div>
+            <ul className="columns-2 gap-4 text-xs sm:columns-[200px] [&_a]:block [&_a]:truncate [&_a]:py-1 [&_a]:text-neutral-400 [&_a:hover]:text-white">
+              {groups.get(l)!.map((c) => (
+                <li key={c.slug}><a href={`/companies/${c.slug}`}>{c.name}</a></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+});

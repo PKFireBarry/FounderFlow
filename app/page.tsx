@@ -1,17 +1,19 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { SignInButton, useUser } from '@clerk/nextjs';
 import Navigation from './components/Navigation';
 import StructuredData from './components/StructuredData';
-import FounderDetailModal from './components/FounderDetailModal';
 import Footer from './components/Footer';
 import { reviveTimestamps } from '@/lib/firebase/user-data';
-import { BackgroundRippleEffect } from '@/components/ui/background-ripple-effect';
 import Benefits from './components/landing/Benefits';
 import FAQ from './components/landing/FAQ';
 import { isValidActionableUrl } from '@/lib/url-validation';
+
+// Only needed once a visitor opens a founder card.
+const FounderDetailModal = dynamic(() => import('./components/FounderDetailModal'), { ssr: false });
 
 interface Founder {
   id: string;
@@ -57,8 +59,6 @@ export default function Home() {
   const [totalFounderCount, setTotalFounderCount] = useState<number>(0);
   const [companyCount, setCompanyCount] = useState<number>(0);
   const [displayCount, setDisplayCount] = useState<number>(0);
-  const [showBackground, setShowBackground] = useState(false);
-  const [isPageReady, setIsPageReady] = useState(false);
   const counterAnimated = useRef(false);
 
   // Animation state for hero stack
@@ -125,10 +125,11 @@ export default function Home() {
     try {
       const publishedDate = new Date(publishedStr);
       if (isNaN(publishedDate.getTime())) return 'Recently';
-      const now = new Date();
-      const diffDays = Math.ceil(Math.abs(now.getTime() - publishedDate.getTime()) / (1000 * 60 * 60 * 24));
-      const dateStr = publishedDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-      const timeAgo = diffDays === 1 ? '1 day ago' : diffDays < 7 ? `${diffDays} days ago` : diffDays < 30 ? `${Math.ceil(diffDays / 7)} weeks ago` : diffDays < 365 ? `${Math.ceil(diffDays / 30)} months ago` : `${Math.ceil(diffDays / 365)} years ago`;
+      // Calendar days, the same count the directory and companies pages use.
+      const diffDays = Math.max(0, Math.floor(Date.now() / 86_400_000) - Math.floor(publishedDate.getTime() / 86_400_000));
+      const dateStr = publishedDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+      const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+      const timeAgo = diffDays === 0 ? 'today' : diffDays < 7 ? ago(diffDays, 'day') : diffDays < 30 ? ago(Math.floor(diffDays / 7), 'week') : diffDays < 365 ? ago(Math.floor(diffDays / 30), 'month') : ago(Math.floor(diffDays / 365), 'year');
       return `${dateStr} • ${timeAgo}`;
     } catch { return 'Recently'; }
   };
@@ -152,20 +153,6 @@ export default function Home() {
     }
   }, [totalFounderCount]);
 
-  // Defer background rendering
-  useEffect(() => {
-    const id = setTimeout(() => setShowBackground(true), 2000);
-    return () => clearTimeout(id);
-  }, []);
-
-  // Page ready
-  useEffect(() => {
-    if (!isLoadingFounders && demoItems.length > 0) {
-      const id = setTimeout(() => setIsPageReady(true), 200);
-      return () => clearTimeout(id);
-    }
-  }, [isLoadingFounders, demoItems.length]);
-
   // Fetch latest founders + demo data
   useEffect(() => {
     const DEMO_KEY = 'home-kanban-demo-v2';
@@ -188,65 +175,15 @@ export default function Home() {
       } catch { setDemoItems([...demoSeed]); }
     };
 
-    const CACHE_TTL = 15 * 60 * 1000; // 15 minutes
-
-    const getCache = (key: string) => {
-      try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return null;
-        const { data, ts } = JSON.parse(raw);
-        if (Date.now() - ts < CACHE_TTL) return data;
-      } catch { /* ignore */ }
-      return null;
-    };
-
-    const setCache = (key: string, data: any) => {
-      try { localStorage.setItem(key, JSON.stringify({ data, ts: Date.now() })); } catch { /* ignore */ }
-    };
-
+    // Chosen on the server (newest real dates, no stealth companies). Not cached
+    // in localStorage, so the cards can't keep showing an old answer.
     const fetchLatestFounders = async () => {
-      const CACHE_KEY = 'ff_cache_latest_founders';
-      const cached = getCache(CACHE_KEY);
-      if (cached) {
-        setLatestFounders(cached);
-        setIsLoadingFounders(false);
-        return;
-      }
-
+      localStorage.removeItem('ff_cache_latest_founders');
       try {
-        const snap = await fetchLatestEntries(3);
-
-        const allFounders = snap.docs.map((d) => {
-          const data = d.data();
-          let publishedStr = '';
-          if (data.published) {
-            if (data.published.toDate && typeof data.published.toDate === 'function') {
-              try { publishedStr = data.published.toDate().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }); } catch { publishedStr = 'Unknown'; }
-            } else if (typeof data.published === 'string') { publishedStr = data.published; }
-            else { publishedStr = String(data.published); }
-          } else { publishedStr = 'Unknown'; }
-
-          return {
-            id: d.id, name: data.name || '', role: data.role || '', company_info: data.company_info || '', company: data.company || '',
-            published: publishedStr, linkedinurl: data.linkedinurl || '', email: data.email || '', company_url: data.company_url || '',
-            apply_url: data.apply_url || '', url: data.url || '', looking_for: data.looking_for || ''
-          };
-        });
-
-        const founders = allFounders
-          .filter((f) => typeof f.company === 'string' && f.company.trim() !== '' && typeof f.name === 'string' && f.name.trim() !== '')
-          .sort((a, b) => {
-            const aD = a.published && a.published !== 'Unknown' ? new Date(a.published) : new Date(0);
-            const bD = b.published && b.published !== 'Unknown' ? new Date(b.published) : new Date(0);
-            if (!isNaN(aD.getTime()) && !isNaN(bD.getTime()) && aD.getTime() !== bD.getTime()) return bD.getTime() - aD.getTime();
-            const aS = (a.linkedinurl && a.linkedinurl !== 'N/A' ? 1 : 0) + (a.email && a.email !== 'N/A' ? 1 : 0) + (a.company_url && a.company_url !== 'N/A' ? 1 : 0);
-            const bS = (b.linkedinurl && b.linkedinurl !== 'N/A' ? 1 : 0) + (b.email && b.email !== 'N/A' ? 1 : 0) + (b.company_url && b.company_url !== 'N/A' ? 1 : 0);
-            return bS - aS;
-          })
-          .slice(0, 3);
-
-        setLatestFounders(founders);
-        setCache(CACHE_KEY, founders);
+        const res = await fetch('/api/newest-hiring');
+        if (!res.ok) throw new Error(`newest-hiring failed: ${res.status}`);
+        const { entries } = await res.json();
+        setLatestFounders(entries);
       } catch (error) { console.error('Failed to fetch latest founders:', error); }
       finally { setIsLoadingFounders(false); }
     };
@@ -427,32 +364,11 @@ export default function Home() {
   return (
     <div className="min-h-screen relative overflow-hidden bg-[#0a0b12] dark">
       <StructuredData />
-      {/* Loading Overlay */}
-      {!isPageReady && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{
-            background: 'linear-gradient(180deg, #0c0d16, #090a11 40%, #070810)',
-          }}
-        >
-          <div className="flex flex-col items-center gap-6">
-            <div className="spinner-premium">
-              <div className="inner"></div>
-            </div>
-            <p className="font-display text-lg text-white">Loading Founder Flow...</p>
-          </div>
-        </div>
-      )}
-
-      {/* Background ripple - deferred */}
-      {showBackground && (
-        <div className="hidden lg:block absolute inset-0 z-0 opacity-60">
-          <BackgroundRippleEffect autoDimensions={true} cellSize={80} />
-        </div>
-      )}
+      {/* Background grid: static CSS, hidden on small screens */}
+      <div className="hero-grid hidden lg:block absolute inset-0 z-0 opacity-60" aria-hidden="true" />
 
       {/* Main content */}
-      <div className={`relative z-10 pointer-events-none transition-opacity duration-500 ${isPageReady ? 'opacity-100' : 'opacity-0'}`}>
+      <div className="relative z-10 pointer-events-none">
         <div className="pointer-events-auto">
           <Navigation />
         </div>
@@ -470,7 +386,7 @@ export default function Home() {
                     style={{ boxShadow: '0 4px 20px rgba(180, 151, 214, 0.2)' }}
                   >
                     <span className="pulse-dot-green" />
-                    <span className="font-semibold">{displayCount > 0 ? `${displayCount}+` : '3,000+'}</span> founders in database
+                    <span className="font-semibold">{displayCount > 0 ? `${displayCount.toLocaleString('en-US')}+` : '3,000+'}</span> founders in database
                   </div>
                 </div>
 

@@ -96,7 +96,8 @@ export default function DataRemovalForm() {
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="rounded-lg px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+            style={{ background: 'linear-gradient(135deg,var(--wisteria),var(--lavender-web))', color: '#0f1018' }}
           >
             {submitting ? 'Submitting…' : 'Submit request'}
           </button>

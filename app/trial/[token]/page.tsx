@@ -106,11 +106,11 @@ export default function TrialPage() {
         }}>
             <Navigation />
 
-            <main className="mx-auto max-w-2xl px-4 py-12 sm:py-20">
+            <main className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-7xl flex-col justify-center px-4 py-10 sm:py-16">
                 {/* Loading state */}
-                {tokenStatus === 'loading' && (
+                {tokenStatus === 'loading' && !claimed && (
                     <div className="flex flex-col items-center justify-center min-h-[50vh]">
-                        <div className="w-10 h-10 border-2 border-white/20 border-t-[var(--lavender-web)] rounded-full animate-spin mb-4" />
+                        <div className="spinner-premium mb-6"><div className="inner" /></div>
                         <p className="text-[#ccceda] text-sm">Validating your invite...</p>
                     </div>
                 )}
@@ -133,9 +133,9 @@ export default function TrialPage() {
 
                 {/* Valid token — show invite page */}
                 {tokenStatus === 'valid' && !claimed && (
-                    <div className="animate-fade-in-up">
+                    <div className="animate-fade-in-up grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-[1fr_auto_auto_1fr] lg:gap-x-16 lg:gap-y-8">
                         {/* Header */}
-                        <div className="text-center mb-10">
+                        <div className="text-center lg:col-start-1 lg:row-start-2 lg:text-left">
                             <div className="inline-flex items-center gap-2 mb-6">
                                 <div className="h-10 w-10 shrink-0 rounded-full ring-2 ring-white/30 overflow-hidden bg-white/10">
                                     <Image
@@ -149,37 +149,37 @@ export default function TrialPage() {
                                 <span className="text-lg font-semibold text-white">Founder Flow</span>
                             </div>
 
-                            <h1 className="text-3xl sm:text-4xl font-bold text-white mb-4">
+                            <h1 className="text-3xl sm:text-4xl xl:text-5xl font-bold text-white mb-4">
                                 You&apos;ve Been Invited! 🚀
                             </h1>
-                            <p className="text-[#ccceda] text-lg max-w-lg mx-auto">
+                            <p className="text-[#ccceda] text-lg max-w-lg mx-auto lg:mx-0">
                                 Get <span className="text-white font-semibold">{durationDays} days of Pro access</span> to
                                 Founder Flow — connect directly with seed-stage startup founders.
                             </p>
                         </div>
 
                         {/* Features grid */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:col-start-2 lg:row-start-1 lg:row-span-4">
                             {proFeatures.map((feature) => (
                                 <div
                                     key={feature.title}
-                                    className="rounded-xl border border-white/10 p-5 hover-glow transition-all"
+                                    className="rounded-2xl border border-white/10 p-5 sm:p-6 xl:p-8 hover-glow transition-all"
                                     style={{ background: 'rgba(255,255,255,0.03)' }}
                                 >
                                     <div className="text-2xl mb-3">{feature.icon}</div>
-                                    <h3 className="text-white font-semibold text-sm mb-1">{feature.title}</h3>
-                                    <p className="text-[#9ba0b5] text-xs leading-relaxed">{feature.desc}</p>
+                                    <h3 className="text-white font-semibold text-base mb-1.5">{feature.title}</h3>
+                                    <p className="text-[#ccceda] text-sm">{feature.desc}</p>
                                 </div>
                             ))}
                         </div>
 
                         {/* CTA */}
-                        <div className="text-center">
+                        <div className="text-center lg:col-start-1 lg:row-start-3 lg:text-left">
                             {isSignedIn ? (
                                 <button
                                     onClick={handleClaim}
                                     disabled={claiming}
-                                    className="btn-primary rounded-xl px-8 py-4 text-base font-bold transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100"
+                                    className="btn-primary rounded-xl px-8! py-4! text-base font-bold transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100"
                                 >
                                     {claiming ? (
                                         <span className="flex items-center gap-2">
@@ -192,13 +192,13 @@ export default function TrialPage() {
                                 </button>
                             ) : (
                                 <SignInButton mode="modal" forceRedirectUrl={`/trial/${token}`}>
-                                    <button className="btn-primary rounded-xl px-8 py-4 text-base font-bold transition-all hover:scale-[1.02]">
+                                    <button className="btn-primary rounded-xl px-8! py-4! text-base font-bold transition-all hover:scale-[1.02]">
                                         Sign Up & Start Your {durationDays}-Day Free Trial
                                     </button>
                                 </SignInButton>
                             )}
 
-                            <p className="text-[#8a8da8] text-xs mt-4">
+                            <p className="text-[#9ba0b5] text-sm mt-4">
                                 No credit card required · Cancel anytime · Full Pro access
                             </p>
 

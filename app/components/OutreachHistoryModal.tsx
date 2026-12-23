@@ -22,6 +22,9 @@ export default function OutreachHistoryModal({ record, onClose }: OutreachHistor
     });
   };
 
+  const stageLabel = (stage: string) =>
+    (stage || '').split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+
   const getChannelIcon = (channel: string) => {
     if (channel === 'email') {
       return (
@@ -41,16 +44,16 @@ export default function OutreachHistoryModal({ record, onClose }: OutreachHistor
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
       <div className="relative w-full max-w-4xl max-h-[90vh] mx-4 bg-[#0f1015] border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-white/10">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 text-white font-bold">
+        <div className="flex items-start justify-between gap-3 p-4 sm:p-6 border-b border-white/10">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 text-white font-bold">
               {record.initials}
             </div>
-            <div>
-              <h2 className="text-xl font-semibold text-white">{record.name}</h2>
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-semibold text-white">{record.name}</h2>
               <p className="text-sm text-neutral-400">{record.company}</p>
               {/* Contact Info */}
-              <div className="flex items-center gap-3 mt-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
                 {record.email && record.email !== 'n/a' && (
                   <a
                     href={`mailto:${record.email}`}
@@ -60,7 +63,7 @@ export default function OutreachHistoryModal({ record, onClose }: OutreachHistor
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                     </svg>
-                    {record.email.length > 20 ? record.email.substring(0, 17) + '...' : record.email}
+                    <span className="break-all">{record.email}</span>
                   </a>
                 )}
                 {record.linkedin && (
@@ -82,7 +85,8 @@ export default function OutreachHistoryModal({ record, onClose }: OutreachHistor
           </div>
           <button
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/10 text-neutral-400 hover:text-white transition-colors"
+            aria-label="Close"
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg hover:bg-white/10 text-neutral-400 hover:text-white transition-colors"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -91,7 +95,7 @@ export default function OutreachHistoryModal({ record, onClose }: OutreachHistor
         </div>
 
         {/* Content */}
-        <div className="p-6 max-h-[calc(90vh-120px)] overflow-y-auto">
+        <div className="p-4 sm:p-6 max-h-[calc(90vh-120px)] overflow-y-auto">
           <div className="mb-6">
             <h3 className="text-lg font-semibold text-white mb-2">Outreach History</h3>
             <p className="text-sm text-neutral-400">
@@ -102,8 +106,8 @@ export default function OutreachHistoryModal({ record, onClose }: OutreachHistor
           <div className="space-y-4">
             {(record.outreachHistory || [record]).map((outreach: any, index: number) => (
               <div key={outreach.id || index} className="border border-white/10 rounded-xl p-4 bg-white/5">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <div className="flex items-center gap-1 text-neutral-400">
                       {getChannelIcon(outreach.channel)}
                       <span className="text-sm capitalize">{outreach.channel}</span>
@@ -116,7 +120,7 @@ export default function OutreachHistoryModal({ record, onClose }: OutreachHistor
                       {outreach.type}
                     </span>
                     <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium bg-green-500/20 text-green-400">
-                      {outreach.stage}
+                      {stageLabel(outreach.stage)}
                     </span>
                   </div>
                 </div>
@@ -129,7 +133,7 @@ export default function OutreachHistoryModal({ record, onClose }: OutreachHistor
 
                 <div className="relative">
                   <div 
-                    className={`text-sm text-neutral-300 leading-relaxed ${
+                    className={`text-sm text-neutral-300 leading-relaxed whitespace-pre-wrap break-words ${
                       expandedMessage === outreach.id ? '' : 'line-clamp-3'
                     }`}
                   >
