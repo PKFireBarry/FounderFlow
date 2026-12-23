@@ -2,8 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { collection, query, where, getDocs, doc, updateDoc, serverTimestamp, setDoc, getDoc } from 'firebase/firestore';
-import { clientDb } from '../../lib/firebase/client';
+import { clientDb, collection, query, where, getDocs, doc, updateDoc, serverTimestamp, setDoc, getDoc } from '@/lib/firebase/user-data';
 import {
   INITIAL_STATE,
   OUTREACH_CHANGED,

@@ -1,15 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import {
-  collection,
-  addDoc,
-  getDocs,
-  query,
-  where,
-  serverTimestamp,
-} from 'firebase/firestore';
-import { db } from '../../../../../lib/firebase/server';
+import { db, collection, addDoc, getDocs, query, where, serverTimestamp } from '@/lib/firebase/server';
 import { getCompanyBySlug } from '../../../../../lib/companies';
+import { getContactAccess, canSeeContact, redactContactInfo } from '@/lib/contact-reveal';
 
 export async function POST(
   _req: NextRequest,
@@ -28,6 +21,9 @@ export async function POST(
     }
 
     const { entries } = result;
+    // Saving copies the entry into the user's dashboard, so a free account
+    // only gets real contact details for contacts it has already revealed.
+    const access = await getContactAccess(userId);
     let savedCount = 0;
     let skippedCount = 0;
 
@@ -43,8 +39,9 @@ export async function POST(
         continue;
       }
 
+      const visible = canSeeContact(access, entry.id) ? entry : redactContactInfo(entry);
       const cleanEntry = Object.fromEntries(
-        Object.entries(entry).filter(([, v]) => v !== undefined)
+        Object.entries(visible).filter(([, v]) => v !== undefined)
       );
 
       await addDoc(collection(db, 'saved_jobs'), {

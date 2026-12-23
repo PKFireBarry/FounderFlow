@@ -1,7 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
-import { db } from './firebase/server';
+import { db, collection, getDocs, query, orderBy } from '@/lib/firebase/server';
 import { deriveCompanySlug, normalizeCompanyName, getDomainFromSlugEntry } from './company-slug';
 import { isNA, extractRoleKeywords } from './entry-helpers';
 import { pickNewestHiring } from './newest-companies';
@@ -21,6 +20,8 @@ export interface EntryRecord {
   apply_url: string;
   url: string;
   looking_for: string;
+  // Set by the page when the viewer can't see this contact yet.
+  locked?: boolean;
 }
 
 export interface CompanyRecord {
@@ -73,6 +74,10 @@ export interface ContactRecord {
   linkedinurl: string;
   company_url: string;
   entryId: string;
+  entryIds: string[];
+  // Set by the page when the viewer can't see this contact yet; the email
+  // and linkedinurl are placeholders then.
+  locked?: boolean;
 }
 
 async function fetchAllEntries(): Promise<EntryRecord[]> {
@@ -368,6 +373,7 @@ function mergeContacts(entries: EntryRecord[]): ContactRecord[] {
       linkedinurl: pick(e => e.linkedinurl),
       company_url: pick(e => e.company_url),
       entryId: group[0].id,
+      entryIds: group.map(e => e.id),
     };
   });
 }

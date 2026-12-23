@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import Link from 'next/link';
-import { listCompanyCards, listRoleHubs, getRoleHubBySlug } from '../../../../lib/companies';
+import { listCompanyCards, getRoleHubBySlug } from '../../../../lib/companies';
 import Navigation from '../../../components/Navigation';
 import Footer from '../../../components/Footer';
 import CompanyCardLink from '../../CompanyCardLink';
@@ -9,14 +9,11 @@ import { HIRING_NOW_DAYS, formatDay, isRecent, todayDay } from '../../dates';
 import { CARD_GRID } from '../../styles';
 import { socialMetadata } from '@/lib/social-metadata';
 
-export const dynamicParams = true;
+// Rendered per request so every response carries that request's CSP nonce
+// (see middleware.ts). The data itself is still cached in lib/companies.ts.
+export const dynamic = 'force-dynamic';
 
 const MAX_OLDER_CARDS = 96;
-
-export async function generateStaticParams() {
-  const hubs = await listRoleHubs();
-  return hubs.map(h => ({ role: h.slug }));
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ role: string }> }): Promise<Metadata> {
   const { role } = await params;

@@ -2,8 +2,7 @@
 
 import { useUser } from '@clerk/nextjs';
 import { createContext, useContext, useEffect, useState, useRef, type ReactNode } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
-import { clientDb } from '../../lib/firebase/client';
+import { clientDb, doc, getDoc } from '@/lib/firebase/user-data';
 
 interface SubscriptionData {
   isPaid: boolean;

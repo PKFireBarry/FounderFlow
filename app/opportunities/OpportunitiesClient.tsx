@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import { collection, getDocs, query, addDoc, doc, deleteDoc, where } from "firebase/firestore";
+import { clientDb, collection, getDocs, query, addDoc, doc, deleteDoc, where } from '@/lib/firebase/user-data';
 import { useUser, SignInButton } from '@clerk/nextjs';
 import { usePostHog } from 'posthog-js/react';
-import { clientDb } from "../../lib/firebase/client";
 import Navigation from "../components/Navigation";
 import FounderDetailModal from "../components/FounderDetailModal";
 import IntegratedOutreachModal from "../components/IntegratedOutreachModal";
@@ -13,6 +12,7 @@ import { useSubscription } from "../hooks/useSubscription";
 import { isValidApplyUrl } from "../../lib/url-validation";
 import { extractRoleKeywords } from "@/lib/entry-helpers";
 import { isNA, firstNonNA, chooseLinks } from "../../lib/entry-links";
+import { isLockedContact } from "../../lib/contact-sentinels";
 import TagFilter from "./components/TagFilter";
 import ViewToggle, { type ViewMode } from "./components/ViewToggle";
 import EntryCard from "./components/EntryCard";
@@ -100,6 +100,10 @@ export default function EntryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
+  // Free accounts only: how many of today's 3 reveals are left. The server
+  // enforces the limit; this only drives the button text.
+  const [revealQuota, setRevealQuota] = useState<{ limit: number; remaining: number; resetsAt: number | null } | null>(null);
+  const [revealingId, setRevealingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Keeps the last listing in the panel while it slides shut.
   const [closingId, setClosingId] = useState<string | null>(null);
@@ -307,9 +311,10 @@ export default function EntryPage() {
         // browser. See app/api/opportunities/route.ts.
         const res = await fetch('/api/opportunities');
         if (!res.ok) throw new Error(`Failed to load (${res.status})`);
-        const { entries } = await res.json();
+        const { entries, revealQuota: quota } = await res.json();
         const rows = entries as EntryDoc[];
         setItems(rows);
+        setRevealQuota(quota ?? null);
         if (!isSignedIn) {
           try { localStorage.setItem(CACHE_KEY, JSON.stringify({ data: rows, ts: Date.now() })); } catch { /* ignore quota errors */ }
         }
@@ -322,16 +327,23 @@ export default function EntryPage() {
     run();
   }, [isSignedIn]);
 
-  // Asks the server to unlock one entry's contact info (anonymous visitors:
-  // consumes one of their 3 free previews/24h, enforced server-side, and only
-  // gets a masked teaser;
-  // paid users never need this since the bulk fetch already includes real
-  // values). No-ops for signed-in-but-unpaid users — they get zero previews.
+  // Asks the server to unlock one entry's contact info. Signed-out visitors
+  // use one of their 3 daily previews and only get a masked teaser. Free
+  // accounts use one of their 3 daily reveals and get the real details,
+  // which then stay unlocked on their account. Paid accounts never need
+  // this: the list already has everything. All limits are enforced server-side.
   const revealContact = useCallback(async (id: string) => {
+    setRevealingId(id);
     try {
       const res = await fetch(`/api/opportunities/${id}/reveal`, { method: 'POST' });
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (data?.quota) setRevealQuota(data.quota);
+      if (!res.ok) {
+        if (res.status === 403 && data?.error === 'quota_exceeded' && data?.quota) {
+          setToast({ message: "You've used today's 3 free reveals. Upgrade to Pro to see every contact." });
+        }
+        return;
+      }
       if (data.partial) {
         // Signed-out teaser: masked email domain and whether LinkedIn exists.
         // The real values never reach the browser.
@@ -342,7 +354,9 @@ export default function EntryPage() {
       setItems(prev => prev.map(it => it.id === id
         ? { ...it, __revealed: chooseLinks({ email: data.email, linkedinurl: data.linkedinurl, url: data.url, company_url: it.company_url }) }
         : it));
-    } catch { /* ignore — card stays locked */ }
+    } catch { /* ignore — card stays locked */ } finally {
+      setRevealingId(null);
+    }
   }, []);
 
   // Load user's saved jobs
@@ -665,7 +679,21 @@ export default function EntryPage() {
   const panelFounder = showPanel ? selected : closingEntry ? toFounder(closingEntry) : null;
   const isList = view === "list" && totalEntries > 0;
   const bannerShown = showSoftGate && !softGateDismissed && !isSignedIn;
-  const freePreviewFor = (id: string) => anonCanPreviewNew || anonHasViewed(id);
+  // Whether the cards may draw contact details the server sent. Signed-in
+  // accounts always may: the server only sends real details they're allowed
+  // to see, and the cards still lock anything that is a placeholder.
+  const freePreviewFor = (id: string) => !!isSignedIn || anonCanPreviewNew || anonHasViewed(id);
+  // The free account's "Reveal" button for a locked listing.
+  const freeRevealFor = (f: Founder) =>
+    revealQuota && isLockedContact(f.linkedinUrl, f.emailHref)
+      ? {
+          remaining: revealQuota.remaining,
+          limit: revealQuota.limit,
+          resetsAt: revealQuota.resetsAt,
+          busy: revealingId === f.id,
+          onReveal: () => revealContact(f.id),
+        }
+      : null;
   const quickFilters = [
     { label: "Has apply link", on: onlyRoles, set: setOnlyRoles },
     { label: "Has email", on: onlyEmail, set: setOnlyEmail },
@@ -864,6 +892,7 @@ export default function EntryPage() {
                             founder={panelFounder}
                             isSaved={savedJobIds.has(panelFounder.id)}
                             anonFreePreview={freePreviewFor(panelFounder.id)}
+                            freeReveal={freeRevealFor(panelFounder)}
                             onClose={() => setSelectedId(null)}
                             onSave={saveJob}
                             onOutreach={() => openOutreach(panelFounder)}
@@ -949,6 +978,7 @@ export default function EntryPage() {
             onSave={saveJob}
             isSaved={savedJobIds.has(selected.id)}
             anonFreePreview={freePreviewFor(selected.id)}
+            freeReveal={freeRevealFor(selected)}
             onSaveState={saveOppsState}
             onOutreach={isSignedIn ? () => openOutreach(selected) : undefined}
           />

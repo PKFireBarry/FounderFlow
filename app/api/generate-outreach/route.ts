@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { db } from '@/lib/firebase/server';
-import { doc, getDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db, doc, getDoc, collection, addDoc, serverTimestamp } from '@/lib/firebase/server';
+import { isPublicHttpUrl } from '@/lib/safe-url';
+import { isPaidUser } from '@/lib/contact-reveal';
 
 interface FounderData {
   name?: string;
@@ -47,11 +48,17 @@ async function enrichPersonData(jobData: FounderData): Promise<FounderData> {
 
   // Helper function to scrape a URL with Jina.ai
   const scrapeUrl = async (url: string, maxChars: number): Promise<string | undefined> => {
+    // Only hand public http(s) URLs to the reader service.
+    if (!isPublicHttpUrl(url)) {
+      console.log('Skipping scrape of non-public URL');
+      return undefined;
+    }
     try {
       const response = await fetch(`https://r.jina.ai/${url}`, {
         headers: {
           'Accept': 'text/plain'
-        }
+        },
+        signal: AbortSignal.timeout(15_000),
       });
       if (response.ok) {
         const content = await response.text();
@@ -328,9 +335,6 @@ export async function POST(request: NextRequest) {
     const { jobData, outreachType, messageType, contactId, saveToDatabase = true } = await request.json();
     console.log('Request data processed');
 
-    // Enrich the person's data with web scraping (Jina.ai)
-    const enrichedJobData = await enrichPersonData(jobData);
-
     // Get user from Clerk auth
     console.log('Getting user from Clerk auth...');
     const { userId } = await auth();
@@ -343,6 +347,15 @@ export async function POST(request: NextRequest) {
         { status: 401 }
       );
     }
+
+    // AI outreach is a Pro feature: enforce it here, not only in the UI.
+    if (!(await isPaidUser(userId))) {
+      return NextResponse.json({ error: 'upgrade_required' }, { status: 402 });
+    }
+
+    // Enrich the person's data with web scraping (Jina.ai), only once the
+    // caller is signed in and on a paid plan.
+    const enrichedJobData = await enrichPersonData(jobData);
 
     // Get user profile from Firebase
     console.log('Fetching user profile from Firebase...');

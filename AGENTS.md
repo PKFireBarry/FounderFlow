@@ -22,7 +22,8 @@ This is a Next.js 15 application with App Router for a startup founders outreach
 ### Database & Storage
 - **Firebase Firestore** for data persistence
 - **Firebase Storage** for file uploads (PDFs, documents)
-- Client and server Firebase configurations in `lib/firebase/`
+- All Firestore access runs on the server through the Admin SDK (`lib/firebase/server.ts`); `firestore.rules` denies direct client access
+- Browser code reaches the signed-in user's own data through `/api/me/*` via `lib/firebase/user-data.ts`
 - Singleton pattern to prevent multiple app instances
 
 ### AI Integration
@@ -68,6 +69,10 @@ NEXT_PUBLIC_FIREBASE_APP_ID=
 STRIPE_SECRET_KEY=
 STRIPE_PUBLISHABLE_KEY=
 STRIPE_WEBHOOK_SECRET=
+# Server-only Firestore access (Firebase Admin SDK). Service-account JSON, raw or base64.
+FIREBASE_SERVICE_ACCOUNT=
+# Optional: salt for hashing IPs/cookies in the anonymous reveal quota
+REVEAL_QUOTA_SALT=
 ```
 
 ### Styling

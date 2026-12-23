@@ -38,10 +38,22 @@ interface FounderDetailModalProps {
   isHomePage?: boolean;
   anonFreePreview?: boolean;
   onSaveState?: () => void;
+  // Free accounts looking at a locked contact: their daily reveal allowance.
+  freeReveal?: { remaining: number; limit: number; resetsAt: number | null; busy: boolean; onReveal: () => void } | null;
   onOutreach?: () => void;
 }
 
-export default function FounderDetailModal({ founderData, onClose, onSave, isSaved, isHomePage = false, anonFreePreview = false, onSaveState, onOutreach }: FounderDetailModalProps) {
+function formatResetIn(resetsAt: number | null): string {
+  if (!resetsAt) return 'soon';
+  const ms = resetsAt - Date.now();
+  if (ms <= 0) return 'now';
+  const hours = Math.floor(ms / 3600000);
+  const minutes = Math.ceil((ms % 3600000) / 60000);
+  if (hours <= 0) return `in ${minutes} min`;
+  return `in ${hours} h ${minutes} min`;
+}
+
+export default function FounderDetailModal({ founderData, onClose, onSave, isSaved, isHomePage = false, anonFreePreview = false, onSaveState, freeReveal = null, onOutreach }: FounderDetailModalProps) {
   const getDomainFromUrl = (input?: string | null): string | null => {
     if (!input) return null;
     let str = input.trim();
@@ -259,6 +271,38 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
             <section className="grid gap-2">
               <h5 className="text-[10px] sm:text-xs font-semibold text-neutral-400 uppercase tracking-wider">Contact & Links</h5>
               <div className="grid grid-cols-1 gap-1.5">
+                {freeReveal && !isHomePage && (
+                  freeReveal.remaining > 0 ? (
+                    <button
+                      type="button"
+                      onClick={freeReveal.onReveal}
+                      disabled={freeReveal.busy}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-2.5 text-left hover:bg-[var(--wisteria)]/20 transition-colors disabled:opacity-60"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium" style={{ color: 'var(--wisteria)' }}>
+                          {freeReveal.busy ? 'Revealing…' : 'Reveal contact details'}
+                        </div>
+                        <div className="text-[10px]" style={{ color: 'rgba(180,151,214,0.7)' }}>
+                          {freeReveal.remaining} of {freeReveal.limit} free reveals left today · stays unlocked on your account
+                        </div>
+                      </div>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowUpgradeModal(true)}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2.5 text-left hover:bg-yellow-500/20 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-yellow-400">Today&apos;s free reveals are used</div>
+                        <div className="text-[10px] text-yellow-400/70">
+                          More {formatResetIn(freeReveal.resetsAt)}, or upgrade to Pro to see every contact
+                        </div>
+                      </div>
+                    </button>
+                  )
+                )}
                 {founderData.linkedinUrl && isValidActionableUrl(founderData.linkedinUrl, { context: 'linkedin_url' }) && (
                   isHomePage ? (
                     <div className="flex items-center gap-3 rounded-lg border border-white/8 bg-white/[.02] px-3 py-2.5 opacity-50 cursor-not-allowed">

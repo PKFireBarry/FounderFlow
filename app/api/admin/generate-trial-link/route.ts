@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
-import { doc, setDoc } from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { getVerifiedPrimaryEmail, isAdminEmail, safeEqual } from '@/lib/admin-auth';
+import { db, doc, setDoc } from '@/lib/firebase/server';
 import crypto from 'crypto';
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'barry0719@gmail.com';
 const TRIAL_API_KEY = process.env.TRIAL_API_KEY;
 
 // Helper to check if request is authorized (either admin session or API key)
 async function isAuthorized(req: NextRequest): Promise<{ authorized: boolean; source: string }> {
     // Check for API key header first (for n8n/webhook usage)
     const apiKey = req.headers.get('x-api-key');
-    if (TRIAL_API_KEY && apiKey === TRIAL_API_KEY) {
+    if (safeEqual(apiKey, TRIAL_API_KEY)) {
         return { authorized: true, source: 'api_key' };
     }
 
@@ -21,9 +20,9 @@ async function isAuthorized(req: NextRequest): Promise<{ authorized: boolean; so
         if (!userId) return { authorized: false, source: 'none' };
 
         const user = await currentUser();
-        const userEmail = user?.emailAddresses?.[0]?.emailAddress;
+        const userEmail = getVerifiedPrimaryEmail(user);
 
-        if (userEmail === ADMIN_EMAIL) {
+        if (isAdminEmail(userEmail)) {
             return { authorized: true, source: 'admin_session' };
         }
     } catch {

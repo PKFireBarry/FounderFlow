@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
+import { getVerifiedPrimaryEmail, isAdminEmail } from '@/lib/admin-auth';
+import { isPublicHttpUrl } from '@/lib/safe-url';
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'barry0719@gmail.com';
 
 interface FounderData {
   name: string;
@@ -240,9 +241,9 @@ export async function POST(request: NextRequest) {
 
     // Check admin access
     const user = await currentUser();
-    const userEmail = user?.emailAddresses?.[0]?.emailAddress;
+    const userEmail = getVerifiedPrimaryEmail(user);
 
-    if (userEmail !== ADMIN_EMAIL) {
+    if (!isAdminEmail(userEmail)) {
       return NextResponse.json(
         { error: 'Forbidden - Admin access required' },
         { status: 403 }
@@ -259,12 +260,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate URL format
-    try {
-      new URL(webhookUrl);
-    } catch {
+    // Only public https URLs: never localhost, cloud metadata or private networks
+    if (!isPublicHttpUrl(webhookUrl, { httpsOnly: true })) {
       return NextResponse.json(
-        { error: 'Invalid URL format' },
+        { error: 'Webhook URL must be a public https URL' },
         { status: 400 }
       );
     }
@@ -295,6 +294,8 @@ export async function POST(request: NextRequest) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(payloadToSend),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(30_000),
       });
 
       const responseTime = Date.now() - startTime;

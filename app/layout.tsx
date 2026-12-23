@@ -75,8 +75,10 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // `dynamic` renders every page per request, so Next.js and Clerk can put
+  // that request's CSP nonce on their scripts (see middleware.ts).
   return (
-    <ClerkProvider afterSignUpUrl="/opportunities?welcome=1">
+    <ClerkProvider dynamic afterSignUpUrl="/opportunities?welcome=1">
       <PostHogProvider>
         <html lang="en" className="dark">
           <body

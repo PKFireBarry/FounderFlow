@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { stripe } from '../../../../lib/stripe';
-import { clientDb } from '../../../../lib/firebase/client';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { db, doc, setDoc, getDoc } from '@/lib/firebase/server';
 import { calculateSubscriptionPeriods } from '../../../../lib/stripe-utils';
 
 export async function POST(_req: NextRequest) {
@@ -20,7 +19,7 @@ export async function POST(_req: NextRequest) {
     // Manual subscription refresh for user
 
     // Get existing subscription document
-    const subscriptionDoc = await getDoc(doc(clientDb, 'user_subscriptions', userId));
+    const subscriptionDoc = await getDoc(doc(db, 'user_subscriptions', userId));
     
     if (!subscriptionDoc.exists()) {
       // No existing subscription document found
@@ -61,7 +60,7 @@ export async function POST(_req: NextRequest) {
     };
 
     // Updating Firestore with fresh data
-    await setDoc(doc(clientDb, 'user_subscriptions', userId), updatedData);
+    await setDoc(doc(db, 'user_subscriptions', userId), updatedData);
 
     return NextResponse.json({ 
       success: true, 

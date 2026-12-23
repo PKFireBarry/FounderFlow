@@ -1,19 +1,20 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getNewestHiringEntries } from '@/lib/companies';
-import { isPaidUser, EMAIL_SENTINEL, LINKEDIN_SENTINEL } from '@/lib/contact-reveal';
+import { getContactAccess, canSeeContact, EMAIL_SENTINEL, LINKEDIN_SENTINEL } from '@/lib/contact-reveal';
 
-// The three cards in the homepage hero. Only paid accounts get real email and
-// LinkedIn values; everyone else gets the same placeholders the directory uses.
+// The three cards in the homepage hero. Paid accounts get real email and
+// LinkedIn values, free accounts get them for contacts they've revealed, and
+// everyone else gets the same placeholders the directory uses.
 export async function GET() {
   try {
     const { userId } = await auth();
-    const paid = await isPaidUser(userId);
+    const access = await getContactAccess(userId ?? null);
     const entries = (await getNewestHiringEntries()).map((entry) => {
       const published = new Date(entry.published).toLocaleDateString('en-US', {
         year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
       });
-      if (paid) return { ...entry, published };
+      if (canSeeContact(access, entry.id)) return { ...entry, published };
       const hide = (value: string) => (/linkedin\.com|lnkd\.in|mailto:|@/i.test(value) ? '' : value);
       const has = (value: string) => !!value && !/^(n\/?a|unknown|none)$/i.test(value.trim());
       return {

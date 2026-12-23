@@ -23,6 +23,18 @@ export type Founder = {
   contactPreview?: { email: string | null; hasLinkedIn: boolean } | null;
 };
 
+export type FreeReveal = { remaining: number; limit: number; resetsAt: number | null; busy: boolean; onReveal: () => void };
+
+export function formatResetIn(resetsAt: number | null): string {
+  if (!resetsAt) return 'soon';
+  const ms = resetsAt - Date.now();
+  if (ms <= 0) return 'now';
+  const hours = Math.floor(ms / 3600000);
+  const minutes = Math.ceil((ms % 3600000) / 60000);
+  if (hours <= 0) return `in ${minutes} min`;
+  return `in ${hours} h ${minutes} min`;
+}
+
 export function savePayload(f: Founder) {
   return {
     id: f.id,

@@ -1,19 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
-import {
-  collection,
-  getDocs,
-  getDoc,
-  doc,
-  deleteDoc,
-  updateDoc,
-  query,
-  orderBy,
-  Timestamp,
-} from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { getVerifiedPrimaryEmail, isAdminEmail } from '@/lib/admin-auth';
+import { db, collection, getDocs, getDoc, doc, deleteDoc, updateDoc, query, orderBy, Timestamp } from '@/lib/firebase/server';
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'barry0719@gmail.com';
 
 async function checkAdminAccess() {
   const { userId } = await auth();
@@ -23,9 +12,9 @@ async function checkAdminAccess() {
   }
 
   const user = await currentUser();
-  const userEmail = user?.emailAddresses?.[0]?.emailAddress;
+  const userEmail = getVerifiedPrimaryEmail(user);
 
-  if (userEmail !== ADMIN_EMAIL) {
+  if (!isAdminEmail(userEmail)) {
     console.log(`🚫 Unauthorized admin access attempt by: ${userEmail}`);
     return { authorized: false, error: 'Forbidden - Admin access only', status: 403 } as const;
   }

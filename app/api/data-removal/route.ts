@@ -1,13 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  collection,
-  getDocs,
-  addDoc,
-  query,
-  where,
-  Timestamp,
-} from 'firebase/firestore';
-import { db } from '../../../lib/firebase/server';
+import { db, collection, getDocs, addDoc, query, where, Timestamp } from '@/lib/firebase/server';
 
 function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();

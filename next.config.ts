@@ -1,19 +1,9 @@
 import type { NextConfig } from "next";
 
-// Verified live on production (2026-09-25) with zero violations across homepage,
-// /opportunities, /companies, a company detail page, and the Clerk sign-in modal
-// (the highest-risk flow — cross-origin Google OAuth button + iframes). Now enforced.
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://*.clerk.accounts.dev https://clerk.founderflow.space https://js.stripe.com https://us.i.posthog.com https://us-assets.i.posthog.com",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://firestore.googleapis.com https://us.i.posthog.com https://us-assets.i.posthog.com https://api.stripe.com https://clerk.founderflow.space https://*.clerk.accounts.dev",
-  "frame-src https://js.stripe.com https://clerk.founderflow.space https://*.clerk.accounts.dev",
-  "object-src 'none'",
-  "base-uri 'self'",
-].join('; ');
+// Pages get a per-request nonce-based Content-Security-Policy from
+// middleware.ts (see lib/csp.ts). API routes return JSON and get this fixed,
+// locked-down policy instead.
+const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
 
 const nextConfig: NextConfig = {
   async headers() {
@@ -26,8 +16,11 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()' },
-          { key: 'Content-Security-Policy', value: CONTENT_SECURITY_POLICY },
         ],
+      },
+      {
+        source: '/api/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: API_CONTENT_SECURITY_POLICY }],
       },
     ];
   },

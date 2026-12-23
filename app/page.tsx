@@ -7,8 +7,7 @@ import { SignInButton, useUser } from '@clerk/nextjs';
 import Navigation from './components/Navigation';
 import StructuredData from './components/StructuredData';
 import Footer from './components/Footer';
-import { clientDb } from '@/lib/firebase/client';
-import { collection, getDocs, query, orderBy, limit, getCountFromServer } from 'firebase/firestore';
+import { reviveTimestamps } from '@/lib/firebase/user-data';
 import Benefits from './components/landing/Benefits';
 import FAQ from './components/landing/FAQ';
 import { isValidActionableUrl } from '@/lib/url-validation';
@@ -29,6 +28,20 @@ interface Founder {
   apply_url?: string;
   url?: string;
   looking_for?: string;
+}
+
+// Newest directory entries (contact details redacted) and the total count,
+// from the server. The homepage used to read Firestore directly.
+async function fetchLatestEntries(n: number) {
+  const res = await fetch(`/api/public/latest-founders?limit=${n}`);
+  if (!res.ok) throw new Error(`latest-founders failed: ${res.status}`);
+  const json = await res.json();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const entries = reviveTimestamps(json.entries ?? []) as any[];
+  return {
+    totalCount: Number(json.totalCount ?? 0),
+    docs: entries.map((e) => ({ id: e.id as string, data: () => e })),
+  };
 }
 
 export default function Home() {
@@ -192,8 +205,7 @@ export default function Home() {
         }
       } catch { /* ignore */ }
       try {
-        const snapshot = await getCountFromServer(collection(clientDb, 'entry'));
-        const count = snapshot.data().count;
+        const count = (await fetchLatestEntries(1)).totalCount;
         setTotalFounderCount(count);
         try { localStorage.setItem(CACHE_KEY, JSON.stringify({ data: count, ts: Date.now() })); } catch { /* ignore */ }
       } catch { setTotalFounderCount(500); }
@@ -259,8 +271,7 @@ export default function Home() {
       } catch { /* ignore */ }
 
       try {
-        const q = query(collection(clientDb, 'entry'), orderBy('published', 'desc'), limit(30));
-        const snap = await getDocs(q);
+        const snap = await fetchLatestEntries(30);
         const founders = snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Founder[];
         const validated: any[] = [];
 

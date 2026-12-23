@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../../../../lib/firebase/server';
+import { db, doc, getDoc } from '@/lib/firebase/server';
 
 export async function GET(req: NextRequest) {
     try {

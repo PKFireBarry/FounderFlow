@@ -10,7 +10,7 @@ import { deriveCompanySlug } from "../../../lib/company-slug";
 import { isValidActionableUrl, isValidApplyUrl } from "../../../lib/url-validation";
 import { isLockedContact } from "../../../lib/contact-sentinels";
 import { ApplyIcon, BookmarkIcon, CareersIcon, ChatIcon, LinkedInIcon, LockIcon, MailIcon } from "./Icons";
-import { contactName, domainOf, externalHref, faviconOf, initialsOf, savePayload, type Founder } from "./founder";
+import { contactName, domainOf, externalHref, faviconOf, formatResetIn, initialsOf, savePayload, type Founder, type FreeReveal } from "./founder";
 
 interface SidePanelProps {
   founder: Founder;
@@ -20,6 +20,8 @@ interface SidePanelProps {
   onSave: (payload: any) => void;
   onOutreach: () => void;
   onSaveState?: () => void;
+  // Free accounts looking at a locked listing: their daily reveal allowance.
+  freeReveal?: FreeReveal | null;
 }
 
 const CTA = "flex-1 min-w-[180px] rounded-xl px-4 py-3 [@container(max-height:520px)]:py-2 text-sm font-semibold transition-all flex items-center justify-center gap-2";
@@ -56,7 +58,7 @@ function LockedLink({ label, hint }: { label: string; hint: string }) {
 }
 
 // The details for one listing, docked beside the list on wide screens.
-export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, onSave, onOutreach, onSaveState }: SidePanelProps) {
+export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, onSave, onOutreach, onSaveState, freeReveal = null }: SidePanelProps) {
   const { isSignedIn } = useUser();
   const { isPaid } = useSubscription();
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -78,25 +80,43 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
   const hasCareers = !!rolesUrl && isValidActionableUrl(rolesUrl);
   const websiteDomain = companyUrl && isValidActionableUrl(companyUrl) ? domainOf(companyUrl) : null;
 
-  // Signed-out visitors see the masked teaser, if they spent a preview here.
+  // What a locked contact tile says. Free accounts can spend one of their 3
+  // daily reveals here; signed-out visitors see the masked teaser, if any.
   const teaser = (kind: "linkedin" | "email") => {
     const p = founder.contactPreview;
     if (!p) return "Sign up free to view";
     if (kind === "email") return p.email ? `${p.email} · Sign up free for the full address` : "Sign up free to view";
     return p.hasLinkedIn ? "Profile on file · Sign up free to open it" : "Sign up free to view";
   };
-  const locked = (label: string, kind: "linkedin" | "email") =>
-    isSignedIn ? (
-      <button type="button" className="h-full w-full" onClick={() => setShowUpgrade(true)}>
-        <LockedLink label={label} hint="Upgrade to view" />
-      </button>
-    ) : (
-      <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
-        <button type="button" className="h-full w-full">
-          <LockedLink label={label} hint={teaser(kind)} />
+  const locked = (label: string, kind: "linkedin" | "email") => {
+    if (!isSignedIn) {
+      return (
+        <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
+          <button type="button" className="h-full w-full">
+            <LockedLink label={label} hint={teaser(kind)} />
+          </button>
+        </SignInButton>
+      );
+    }
+    if (freeReveal && freeReveal.remaining > 0) {
+      return (
+        <button type="button" className="h-full w-full" onClick={freeReveal.onReveal} disabled={freeReveal.busy}>
+          <LockedLink
+            label={freeReveal.busy ? "Revealing…" : `Reveal ${label}`}
+            hint={`${freeReveal.remaining} of ${freeReveal.limit} free reveals left today · stays unlocked`}
+          />
         </button>
-      </SignInButton>
+      );
+    }
+    return (
+      <button type="button" className="h-full w-full" onClick={() => setShowUpgrade(true)}>
+        <LockedLink
+          label={label}
+          hint={freeReveal ? `Free reveals used · more ${formatResetIn(freeReveal.resetsAt)}, or upgrade` : "Upgrade to view"}
+        />
+      </button>
     );
+  };
 
   const contacts: React.ReactNode[] = [];
   if (hasLinkedIn) contacts.push(

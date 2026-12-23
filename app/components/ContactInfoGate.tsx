@@ -36,6 +36,13 @@ export default function ContactInfoGate({
     return <>{children}</>;
   }
 
+  // bypassGate means the server already sent the real value for this item
+  // (a free account's revealed contact, or a signed-out teaser). The server
+  // decides what's visible; this only picks what to draw.
+  if (isSignedIn && bypassGate) {
+    return <>{children}</>;
+  }
+
   if (!isSignedIn) {
     if (bypassGate) return <>{children}</>;
     return <>{fallback || (
