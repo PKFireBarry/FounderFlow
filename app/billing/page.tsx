@@ -3,6 +3,7 @@
 import { useUser } from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
 import Navigation from '../components/Navigation';
+import PageLoading from '../components/PageLoading';
 import { useSubscription } from '../hooks/useSubscription';
 
 interface PlanFeature {
@@ -21,7 +22,7 @@ const planFeatures: PlanFeature[] = [
 ];
 
 export default function BillingPage() {
-  const { isSignedIn } = useUser();
+  const { isSignedIn, isLoaded } = useUser();
   const { isPaid, plan, expiresAt, isTrial, trialDaysRemaining, refresh } = useSubscription();
   const [billingLoading, setBillingLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -122,6 +123,8 @@ export default function BillingPage() {
       setBillingLoading(false);
     }
   };
+
+  if (!isLoaded) return <PageLoading />;
 
   if (!isSignedIn) {
     return (

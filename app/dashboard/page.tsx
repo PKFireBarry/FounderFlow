@@ -6,6 +6,7 @@ import { collection, query, where, getDocs, Timestamp, deleteDoc, doc } from 'fi
 import Link from 'next/link';
 import { clientDb } from '../../lib/firebase/client';
 import Navigation from '../components/Navigation';
+import PageLoading from '../components/PageLoading';
 import { useToast } from '../hooks/useToast';
 import IntegratedOutreachModal from '../components/IntegratedOutreachModal';
 import ProfileEditor from '../components/ProfileEditor';
@@ -44,7 +45,7 @@ interface UserProfile {
 }
 
 export default function Dashboard() {
-  const { isSignedIn, user } = useUser();
+  const { isSignedIn, isLoaded, user } = useUser();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'contacts' | 'context' | 'archive'>('contacts');
@@ -423,6 +424,8 @@ export default function Dashboard() {
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, sortBy, entriesPerPage]);
+
+  if (!isLoaded) return <PageLoading />;
 
   if (!isSignedIn) {
     return (

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { clientDb } from '../../lib/firebase/client';
 import Navigation from '../components/Navigation';
+import PageLoading from '../components/PageLoading';
 import OutreachHistoryModal from '../components/OutreachHistoryModal';
 import { useToast } from '../hooks/useToast';
 import { useSubscription } from '../hooks/useSubscription';
@@ -117,7 +118,7 @@ const groupOutreachByFounder = (records: any[]): any[] => {
 
 
 export default function OutreachBoard() {
-  const { isSignedIn, user } = useUser();
+  const { isSignedIn, isLoaded, user } = useUser();
   const { isPaid, loading: subscriptionLoading } = useSubscription();
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -593,6 +594,8 @@ export default function OutreachBoard() {
       </div>
     );
   };
+
+  if (!isLoaded) return <PageLoading />;
 
   if (!isSignedIn) {
     return (
