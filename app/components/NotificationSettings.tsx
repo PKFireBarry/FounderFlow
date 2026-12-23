@@ -120,8 +120,8 @@ export default function NotificationSettings() {
             aria-checked={localSettings.enabled}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                localSettings.enabled ? 'translate-x-6' : 'translate-x-1'
+              className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
+                localSettings.enabled ? 'translate-x-6 bg-[#11121b]' : 'translate-x-1 bg-white'
               }`}
             />
           </button>
