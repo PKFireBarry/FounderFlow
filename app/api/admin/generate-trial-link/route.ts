@@ -3,6 +3,7 @@ import { auth, currentUser } from '@clerk/nextjs/server';
 import { getVerifiedPrimaryEmail, isAdminEmail, safeEqual } from '@/lib/admin-auth';
 import { db, doc, setDoc } from '@/lib/firebase/server';
 import crypto from 'crypto';
+import { blockedOnPreview } from '@/lib/preview';
 
 const TRIAL_API_KEY = process.env.TRIAL_API_KEY;
 
@@ -33,6 +34,9 @@ async function isAuthorized(req: NextRequest): Promise<{ authorized: boolean; so
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = blockedOnPreview('Creating trial links');
+  if (blocked) return blocked;
+
     try {
         const { authorized, source } = await isAuthorized(req);
 

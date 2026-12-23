@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { stripe } from '../../../../lib/stripe';
 import { findOrCreateStripeCustomer } from '../../../../lib/stripe-utils';
+import { blockedOnPreview } from '@/lib/preview';
 
 export async function POST(req: NextRequest) {
+  const blocked = blockedOnPreview('Checkout');
+  if (blocked) return blocked;
+
   try {
     // Stripe checkout session request started
     // Environment check completed

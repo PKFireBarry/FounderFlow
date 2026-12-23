@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { db, doc, getDoc, setDoc, updateDoc } from '@/lib/firebase/server';
+import { blockedOnPreview } from '@/lib/preview';
 
 export async function POST(req: NextRequest) {
+  const blocked = blockedOnPreview('Claiming a trial link');
+  if (blocked) return blocked;
+
     try {
         const { userId } = await auth();
 

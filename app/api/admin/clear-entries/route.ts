@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { getVerifiedPrimaryEmail, isAdminEmail } from '@/lib/admin-auth';
 import { db, collection, getDocs, writeBatch, query, limit as firestoreLimit, orderBy } from '@/lib/firebase/server';
+import { blockedOnPreview } from '@/lib/preview';
 
 // Admin email - replace with your actual email
 
 export async function DELETE(req: NextRequest) {
+  const blocked = blockedOnPreview('Clear All');
+  if (blocked) return blocked;
+
   try {
     const { userId } = await auth();
     

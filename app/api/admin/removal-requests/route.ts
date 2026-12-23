@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { getVerifiedPrimaryEmail, isAdminEmail } from '@/lib/admin-auth';
 import { db, collection, getDocs, getDoc, doc, deleteDoc, updateDoc, query, orderBy, Timestamp } from '@/lib/firebase/server';
+import { blockedOnPreview } from '@/lib/preview';
 
 
 async function checkAdminAccess() {
@@ -86,6 +87,9 @@ export async function GET(req: NextRequest) {
 
 // POST - Approve (deletes the matched entry) or reject a removal request
 export async function POST(req: NextRequest) {
+  const blocked = blockedOnPreview('Reviewing removal requests');
+  if (blocked) return blocked;
+
   try {
     const adminCheck = await checkAdminAccess();
     if (!adminCheck.authorized) {

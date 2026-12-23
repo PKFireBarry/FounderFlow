@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { auth, currentUser } from '@clerk/nextjs/server';
+import { blockedOnPreview, isPreviewDeployment, isTestAccount } from '@/lib/preview';
 import { db, doc, getDoc, setDoc, updateDoc, deleteDoc } from '@/lib/firebase/server';
 import { USER_COLLECTIONS, decodeClientValue, readJsonBody } from '@/lib/user-data-config';
 
@@ -74,6 +75,10 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
   const r = await resolve(ctx);
   if ('error' in r) return r.error;
+  // On a preview only the test account may delete, so real saved data stays.
+  if (isPreviewDeployment() && !isTestAccount(await currentUser())) {
+    return blockedOnPreview('Deleting saved data')!;
+  }
   if (r.cfg.kind !== 'owned' || !r.cfg.canDelete) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   if (!(await loadOwned(r))) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   await deleteDoc(r.ref);
