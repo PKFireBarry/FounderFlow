@@ -1,232 +1,175 @@
 "use client";
 
-import { isValidActionableUrl } from "../../../lib/url-validation";
+import { isValidActionableUrl, isValidApplyUrl } from "../../../lib/url-validation";
+import { LinkedInIcon, MailIcon } from "./Icons";
+import { ageLong, ageShort, contactName, externalHref, faviconOf, initialsOf, type Founder } from "./founder";
 
 interface EntryRowProps {
-  id: string;
-  company: string | null;
-  companyDomain: string | null;
-  name: string | null;
-  role: string | null;
-  lookingForTags: string[];
-  linkedinUrl: string | null;
-  emailHref: string | null;
-  companyUrl: string | null;
-  published: string | null;
-  isStale?: boolean;
-  isSaved: boolean;
-  isSignedIn: boolean;
-  onSave: (payload: any) => void;
-  onCardClick: () => void;
-  even: boolean;
+  founder: Founder;
+  selected: boolean;
+  /** True while the side panel is open and the list has less room. */
+  compact: boolean;
+  onOpen: () => void;
 }
 
-function isNA(v: unknown): boolean {
-  if (v == null) return true;
-  const s = String(v).trim().toLowerCase();
-  return s === "" || s === "n/a" || s === "na" || s === "none" || s === "null" || s === "undefined";
+function reach(f: Founder) {
+  return {
+    email: !!f.emailHref && f.emailHref.includes("@"),
+    linkedin: !!f.linkedinUrl && isValidActionableUrl(f.linkedinUrl),
+    apply: f.apply_url && isValidApplyUrl(f.apply_url) ? externalHref(f.apply_url) : null,
+    site: f.companyUrl && isValidActionableUrl(f.companyUrl) ? externalHref(f.companyUrl) : null,
+  };
 }
 
-export default function EntryRow({
-  id,
-  company,
-  companyDomain,
-  name,
-  role,
-  lookingForTags,
-  linkedinUrl,
-  emailHref,
-  companyUrl,
-  published,
-  isStale = false,
-  isSaved,
-  isSignedIn,
-  onSave,
-  onCardClick,
-  even,
-}: EntryRowProps) {
-  const tags = lookingForTags.filter((t) => !isNA(t));
+function openOnKey(onOpen: () => void) {
+  return (e: React.KeyboardEvent) => {
+    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      onOpen();
+    }
+  };
+}
 
-  const hasLinkedIn = linkedinUrl && !isNA(linkedinUrl) && isValidActionableUrl(linkedinUrl);
-  const hasEmail = emailHref && !isNA(emailHref);
-  const hasCompanyUrl = companyUrl && !isNA(companyUrl);
+export function ListHeader({ compact }: { compact: boolean }) {
+  return (
+    <div className="hidden md:flex items-center gap-3 px-3.5 h-10 text-[10px] font-semibold uppercase tracking-wider text-neutral-500 border-b border-white/6">
+      <div className={`${compact ? "w-[170px]" : "w-[190px] xl:w-[210px]"} flex-shrink-0`}>Company</div>
+      {!compact && <div className="hidden 2xl:block flex-1 min-w-0">What they do</div>}
+      <div className={compact ? "flex-1 min-w-0" : "flex-1 2xl:flex-none 2xl:w-[300px] min-w-0"}>Hiring for</div>
+      <div className={`${compact ? "hidden xl:block w-[130px]" : "w-[150px]"} flex-shrink-0`}>Contact</div>
+      {compact ? (
+        <div className="w-[44px] flex-shrink-0" />
+      ) : (
+        <>
+          <div className="w-[44px] flex-shrink-0">Email</div>
+          <div className="w-[60px] flex-shrink-0">LinkedIn</div>
+          <div className="w-[64px] flex-shrink-0">Apply</div>
+        </>
+      )}
+      <div className="w-[44px] flex-shrink-0 text-right">Posted</div>
+    </div>
+  );
+}
 
-  const faviconUrl = companyDomain
-    ? `https://icons.duckduckgo.com/ip3/${companyDomain}.ico`
-    : null;
-
-  const initials = (company || name || "?").slice(0, 2).toUpperCase();
+export default function EntryRow({ founder, selected, compact, onOpen }: EntryRowProps) {
+  const { company, companyInfo, role, lookingForTags, daysOld, isStale } = founder;
+  const { email, linkedin, apply } = reach(founder);
+  const name = contactName(founder);
+  const favicon = faviconOf(founder);
+  const hiring = lookingForTags.join(", ");
+  const companyName = company ?? "Stealth Company";
+  const firstRole = (role ?? "Founder").split(",")[0].trim();
 
   return (
     <div
-      className="entry-row flex items-center gap-3 px-4 h-16 cursor-pointer transition-all group"
-      style={{
-        background: even ? "rgba(255,255,255,0.015)" : "transparent",
-        borderLeft: "2px solid transparent",
-      }}
-      onClick={onCardClick}
+      role="button"
+      tabIndex={0}
+      aria-current={selected || undefined}
+      onClick={onOpen}
+      onKeyDown={openOnKey(onOpen)}
+      className={`list-row hidden md:flex items-center gap-3 px-3.5 h-[52px] cursor-pointer text-[13px] ${selected ? "is-selected" : ""}`}
     >
-      {/* Avatar */}
-      <div
-        className="flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden flex-shrink-0"
-        style={{
-          background: "linear-gradient(135deg, rgba(180,151,214,0.1), rgba(5,32,74,0.15))",
-          border: "1px solid rgba(180,151,214,0.15)",
-        }}
-      >
-        {faviconUrl ? (
-          <img
-            src={faviconUrl}
-            alt=""
-            className="w-5 h-5 rounded-sm"
-            onError={(e) => {
-              const target = e.currentTarget as HTMLImageElement;
-              target.style.display = "none";
-              const next = target.nextElementSibling as HTMLElement;
-              if (next) next.style.display = "block";
-            }}
-          />
-        ) : null}
-        <span
-          className={`font-semibold text-[10px] text-[var(--lavender-web)] ${faviconUrl ? "hidden" : "block"}`}
-        >
-          {initials}
-        </span>
-      </div>
-
-      {/* Company */}
-      <div className="w-[160px] min-w-0 flex-shrink-0">
-        <div className="text-sm font-medium text-white truncate group-hover:text-[var(--lavender-web)] transition-colors" title={company ?? "Stealth Company"}>
-          {company ?? "Stealth Company"}
-        </div>
-      </div>
-
-      {/* Contact name */}
-      <div className="w-[140px] min-w-0 flex-shrink-0 hidden sm:block">
-        <div className="text-sm text-neutral-300 truncate" title={name && name !== company ? name : name || "Unknown"}>
-          {name && name !== company ? name : name || "Unknown"}
-        </div>
-      </div>
-
-      {/* Role pill */}
-      <div className="w-[120px] min-w-0 flex-shrink-0 hidden md:block">
-        {role ? (
-          <span
-            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide truncate max-w-[120px]"
-            style={{
-              border: "1px solid rgba(180,151,214,.25)",
-              background: "rgba(180,151,214,.08)",
-              color: "var(--wisteria)",
-            }}
-            title={role}
-          >
-            {role.split(",")[0].trim()}
-          </span>
-        ) : (
-          <span
-            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-            style={{
-              border: "1px solid rgba(180,151,214,.25)",
-              background: "rgba(180,151,214,.08)",
-              color: "var(--wisteria)",
-            }}
-          >
-            Founder
-          </span>
-        )}
-      </div>
-
-      {/* Tags — hidden on small screens */}
-      <div className="flex-1 min-w-0 hidden lg:flex gap-1 overflow-hidden">
-        {tags.map((tag, i) => (
-          <span
-            key={i}
-            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap flex-shrink-0"
-            style={{
-              background: "rgba(225,226,239,0.08)",
-              border: "1px solid rgba(225,226,239,0.12)",
-              color: "var(--lavender-web)",
-            }}
-          >
-            {tag}
-          </span>
-        ))}
-      </div>
-
-      {/* Contact icons */}
-      <div className="flex items-center gap-1.5 flex-shrink-0">
-        {hasLinkedIn && (
-          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="#0077b5">
-            <title>LinkedIn</title>
-            <path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z" />
-          </svg>
-        )}
-        {hasEmail && (
-          <svg className="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <title>Email</title>
-            <rect x="2" y="4" width="20" height="16" rx="2" />
-            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-          </svg>
-        )}
-        {hasCompanyUrl && (
-          <svg className="w-3.5 h-3.5 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <title>Website</title>
-            <circle cx="12" cy="12" r="10" />
-            <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-          </svg>
-        )}
-      </div>
-
-      {/* Save button */}
-      {isSignedIn && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onSave({
-              id,
-              company,
-              name,
-              role,
-              looking_for: lookingForTags.join(", "),
-              company_url: companyUrl,
-              linkedinurl: linkedinUrl,
-              email: emailHref?.replace("mailto:", ""),
-              published,
-            });
-          }}
-          className="flex-shrink-0 p-1 transition-colors"
-          style={{ color: isSaved ? "var(--wisteria)" : "#6b7280" }}
-          title={isSaved ? "Unsave" : "Save"}
-        >
-          <svg
-            className="w-4 h-4"
-            fill={isSaved ? "currentColor" : "none"}
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"
+      <div className={`${compact ? "w-[170px]" : "w-[190px] xl:w-[210px]"} flex-shrink-0 flex items-center gap-2.5 min-w-0`}>
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg overflow-hidden flex-shrink-0" style={{ background: "linear-gradient(135deg, rgba(180,151,214,0.1), rgba(5,32,74,0.15))", border: "1px solid rgba(180,151,214,0.15)" }}>
+          {favicon && (
+            <img
+              src={favicon}
+              alt=""
+              loading="lazy"
+              className="w-4 h-4 rounded-sm"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+                const next = e.currentTarget.nextElementSibling as HTMLElement | null;
+                if (next) next.style.display = "block";
+              }}
             />
-          </svg>
-        </button>
+          )}
+          <span className={`font-semibold text-[10px] text-[var(--lavender-web)] ${favicon ? "hidden" : "block"}`}>{initialsOf(founder)}</span>
+        </div>
+        <span className="truncate font-semibold text-white" title={companyName}>{companyName}</span>
+      </div>
+      {!compact && <div className="hidden 2xl:block flex-1 min-w-0 truncate text-neutral-400" title={companyInfo ?? ""}>{companyInfo}</div>}
+      <div className={`${compact ? "flex-1" : "flex-1 2xl:flex-none 2xl:w-[300px]"} min-w-0 truncate text-neutral-200`} title={hiring}>{hiring}</div>
+      <div className={`${compact ? "hidden xl:block w-[130px]" : "w-[150px]"} flex-shrink-0 min-w-0 leading-tight`}>
+        {name && (
+          <>
+            <div className="truncate text-neutral-200">{name}</div>
+            <div className="truncate text-[11px] text-neutral-500">{firstRole}</div>
+          </>
+        )}
+      </div>
+      {compact ? (
+        <div className="w-[44px] flex-shrink-0 flex items-center gap-1.5">
+          {email && <MailIcon className="h-4 w-4 text-green-400" />}
+          {linkedin && <LinkedInIcon className="h-4 w-4 text-[#0a84d6]" />}
+        </div>
+      ) : (
+        <>
+          <div className="w-[44px] flex-shrink-0">{email && <span title="Email"><MailIcon className="h-4 w-4 text-green-400" /></span>}</div>
+          <div className="w-[60px] flex-shrink-0">{linkedin && <span title="LinkedIn"><LinkedInIcon className="h-4 w-4 text-[#0a84d6]" /></span>}</div>
+          <div className="w-[64px] flex-shrink-0">
+            {apply && (
+              <a href={apply} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="rounded-md border border-green-500/30 bg-green-500/10 px-2 py-1 text-xs font-medium text-green-400 hover:bg-green-500/20 whitespace-nowrap">
+                Apply ↗
+              </a>
+            )}
+          </div>
+        </>
       )}
+      <div className={`w-[44px] flex-shrink-0 text-right text-[11px] ${isStale ? "text-amber-500" : "text-neutral-500"}`}>{ageShort(daysOld)}</div>
+    </div>
+  );
+}
 
-      {/* Date */}
-      <div className="w-[100px] text-right flex-shrink-0">
-        <span
-          className={`text-[11px] ${isStale ? "text-amber-500" : "text-neutral-500"}`}
-          title={
-            isStale
-              ? "This listing is over 30 days old and may no longer be open — but the contact is still worth reaching out to."
-              : published ?? ""
-          }
-        >
-          {isStale ? "⚠ " : ""}
-          {published?.includes("•") ? published.split("•")[1].trim() : published ?? ""}
+export function PhoneRow({ founder, onOpen }: { founder: Founder; onOpen: () => void }) {
+  const { company, role, lookingForTags, isStale } = founder;
+  const { email, linkedin, apply, site } = reach(founder);
+  const name = contactName(founder);
+  const link = apply ?? site;
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={openOnKey(onOpen)}
+      className="md:hidden block cursor-pointer px-2.5 py-3 border-b border-white/10"
+      style={{ borderLeft: `3px solid ${isStale ? "#525252" : "#4ade80"}` }}
+    >
+      <div className={`flex justify-between gap-2 text-[15px] font-semibold ${isStale ? "text-neutral-400" : "text-white"}`}>
+        <span className="truncate">{company ?? "Stealth Company"}</span>
+        <span className={`text-xs font-normal whitespace-nowrap ${isStale ? "text-neutral-400" : "text-green-400"}`}>{ageLong(founder)}</span>
+      </div>
+      {lookingForTags.length > 0 && (
+        <div className={`mt-1.5 text-[13px] truncate ${isStale ? "text-neutral-400" : "text-[#cfd0de]"}`}>{lookingForTags.join(", ")}</div>
+      )}
+      <div className="mt-1.5 text-xs text-neutral-400 truncate">
+        {name ? `Contact: ${name} · ${(role ?? "Founder").split(",")[0].trim()}` : "Name not listed"}
+      </div>
+      <div className="mt-2 flex items-center gap-3 text-xs text-neutral-500">
+        <span className={`flex items-center gap-1.5 whitespace-nowrap ${email ? "text-green-400" : ""}`}>
+          <MailIcon className="h-3.5 w-3.5" />
+          {email ? "Email" : "No email"}
         </span>
+        <span className={`flex items-center gap-1.5 whitespace-nowrap ${linkedin ? "text-green-400" : ""}`}>
+          <LinkedInIcon className="h-3.5 w-3.5" />
+          {linkedin ? "LinkedIn" : "None"}
+        </span>
+        <span className="flex-1" />
+        {(email || linkedin) && (
+          <span className="rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-1 text-xs font-medium text-white">Contact</span>
+        )}
+        {link && (
+          <a
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className={`rounded-lg border px-3 py-1 text-xs font-medium whitespace-nowrap ${apply ? "border-green-500/30 bg-green-500/10 text-green-400" : "border-white/10 bg-white/5 text-neutral-200"}`}
+          >
+            {apply ? "Apply ↗" : "Site ↗"}
+          </a>
+        )}
       </div>
     </div>
   );

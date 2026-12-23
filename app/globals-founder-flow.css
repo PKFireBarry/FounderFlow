@@ -1890,3 +1890,30 @@ select:disabled {
     display: none !important;
   }
 }
+/* Directory cards: Save / Outreach / Apply in their own row, shown on hover
+   where there is a pointer and always on touch screens. */
+.card-actions { opacity: 0; transition: opacity var(--transition-base); }
+.group:hover .card-actions, .group:focus-within .card-actions { opacity: 1; }
+@media (hover: none) { .card-actions { opacity: 1; } }
+.card-action {
+  display: inline-flex; flex: 1; min-width: 0; max-width: 92px;
+  align-items: center; justify-content: center; gap: 4px;
+  border-radius: 12px; padding: 8px 4px; font-size: 12px; font-weight: 600;
+}
+
+/* Contact dots, named on hover, focus or tap */
+.contact-dot { position: relative; display: flex; width: 20px; height: 24px; align-items: center; justify-content: center; }
+.contact-dot i { display: block; width: 8px; height: 8px; border-radius: 99px; }
+.contact-dot span {
+  position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 5;
+  white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 150ms;
+  font-size: 11px; font-weight: 600; background: #181a29;
+  border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 3px 8px;
+}
+.contact-dot:hover span, .contact-dot:focus-visible span, .contact-dot.is-open span { opacity: 1; }
+.contact-dot:last-child span { left: auto; right: 0; transform: none; }
+
+/* Directory list rows */
+.list-row { border-left: 2px solid transparent; border-bottom: 1px solid rgba(255,255,255,.04); }
+.list-row:hover { background: rgba(255,255,255,.035); border-left-color: var(--wisteria); }
+.list-row.is-selected { background: rgba(180,151,214,.12); border-left-color: var(--wisteria); }

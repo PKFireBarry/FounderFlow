@@ -1,24 +1,25 @@
 "use client";
 
 import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import type { ReactNode } from "react";
 import { collection, getDocs, query, addDoc, doc, deleteDoc, where } from "firebase/firestore";
 import { useUser, SignInButton } from '@clerk/nextjs';
 import { usePostHog } from 'posthog-js/react';
 import { clientDb } from "../../lib/firebase/client";
 import Navigation from "../components/Navigation";
 import FounderDetailModal from "../components/FounderDetailModal";
-import ContactInfoGate from "../components/ContactInfoGate";
+import IntegratedOutreachModal from "../components/IntegratedOutreachModal";
+import PaywallModal from "../components/PaywallModal";
 import PaywallTestControls from "../components/PaywallTestControls";
-import Link from "next/link";
-import { isValidApplyUrl, isValidActionableUrl } from "../../lib/url-validation";
+import { useSubscription } from "../hooks/useSubscription";
+import { isValidApplyUrl } from "../../lib/url-validation";
 import { extractRoleKeywords } from "@/lib/entry-helpers";
-import { deriveCompanySlug } from "../../lib/company-slug";
-import { isNA, firstNonNA, cleanEmail, mailtoHref, asHttpUrl, prettyDomain, chooseLinks } from "../../lib/entry-links";
-import { isLockedContact } from "../../lib/contact-sentinels";
+import { isNA, firstNonNA, chooseLinks } from "../../lib/entry-links";
 import TagFilter from "./components/TagFilter";
 import ViewToggle, { type ViewMode } from "./components/ViewToggle";
-import EntryRow from "./components/EntryRow";
+import EntryCard from "./components/EntryCard";
+import EntryRow, { ListHeader, PhoneRow } from "./components/EntryRow";
+import SidePanel from "./components/SidePanel";
+import { STALE_AFTER_DAYS, jobData, type Founder } from "./components/founder";
 
 interface ToastData {
   message: string;
@@ -60,441 +61,6 @@ interface EntryDoc {
   [key: string]: any;
 }
 
-type EntryCardProps = {
-  id: string;
-  company: string | null;
-  companyDomain: string | null;
-  companyInfo: string | null;
-  published: string;
-  isStale?: boolean;
-  name: string | null;
-  role: string | null;
-  lookingForTags: string[];
-  restCount: number;
-  companyUrl: string | null;
-  rolesUrl: string | null;
-  apply_url: string | null;
-  linkedinUrl: string | null;
-  emailHref: string | null;
-  onSave: (jobData: any) => void;
-  isSaved: boolean;
-  isSignedIn: boolean;
-  onCardClick: () => void;
-  onSaveState?: () => void;
-  anonFreePreview?: boolean;
-  dataTour?: string;
-};
-
-function EntryCard(props: EntryCardProps) {
-  const {
-    id,
-    company,
-    companyDomain,
-    companyInfo,
-    published,
-    isStale = false,
-    name,
-    role,
-    lookingForTags,
-    restCount,
-    companyUrl,
-    rolesUrl,
-    apply_url,
-    linkedinUrl,
-    emailHref,
-    onSave,
-    isSaved,
-    isSignedIn,
-    onCardClick,
-    onSaveState,
-    anonFreePreview = false,
-    dataTour,
-  } = props;
-
-  // Helper functions from dashboard
-  const getDomainFromUrl = (input?: string): string | null => {
-    if (!input) return null;
-    let str = input.trim();
-    if (str.toLowerCase().startsWith('mailto:')) {
-      const email = str.slice(7);
-      const parts = email.split('@');
-      return parts[1] ? parts[1].toLowerCase() : null;
-    }
-    if (str.includes('@') && !/^https?:\/\//i.test(str)) {
-      const parts = str.split('@');
-      return parts[1] ? parts[1].toLowerCase() : null;
-    }
-    try {
-      if (!/^https?:\/\//i.test(str)) {
-        str = `https://${str}`;
-      }
-      const u = new URL(str);
-      return u.hostname.replace(/^www\./i, '').toLowerCase();
-    } catch {
-      const host = str.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
-      return host ? host.toLowerCase() : null;
-    }
-  };
-
-  const getEmailInfo = (input?: string | null): { email: string; href: string } | null => {
-    if (!input) return null;
-    let raw = input.trim();
-    if (raw.toLowerCase().startsWith('mailto:')) raw = raw.slice(7);
-    if (!raw.includes('@')) return null;
-    return { email: raw, href: `mailto:${raw}` };
-  };
-
-  const getAvatarInfo = (name?: string | null, company?: string | null, companyUrl?: string | null, url?: string | null) => {
-    const websiteUrl = companyUrl || url;
-    let faviconUrl = null;
-
-    if (websiteUrl) {
-      const domain = getDomainFromUrl(websiteUrl);
-      if (domain) {
-        faviconUrl = `https://icons.duckduckgo.com/ip3/${domain}.ico`;
-      }
-    }
-
-    let initials = 'UN';
-    if (name) {
-      const parts = name.split(' ');
-      if (parts.length >= 2) {
-        initials = (parts[0][0] + parts[1][0]).toUpperCase();
-      } else {
-        initials = parts[0].slice(0, 2).toUpperCase();
-      }
-    } else if (company) {
-      const parts = company.split(' ');
-      if (parts.length >= 2) {
-        initials = (parts[0][0] + parts[1][0]).toUpperCase();
-      } else {
-        initials = parts[0].slice(0, 2).toUpperCase();
-      }
-    }
-
-    return { faviconUrl, initials, displayName: name || company || 'Unknown' };
-  };
-
-  const avatarInfo = getAvatarInfo(name, company, companyUrl, rolesUrl);
-  const emailInfo = getEmailInfo(emailHref);
-  const tags = lookingForTags.slice(0, 2);
-
-  return (
-    <article
-      className="rounded-2xl bg-neutral-50 text-neutral-900 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.5)] ring-1 ring-black/10 overflow-hidden dark:bg-[#11121b] dark:text-neutral-100 dark:ring-white/10 cursor-pointer hover:ring-white/20 transition-all"
-      onClick={onCardClick}
-      {...(dataTour ? { 'data-tour': dataTour } : {})}
-    >
-      <div className="p-4 h-[420px] sm:h-[520px] flex flex-col">
-        {/* Header with Avatar and Company Info - Fixed Height */}
-        <div className="flex items-start gap-3 h-[70px] sm:h-[80px]">
-          <div className="card-initials flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden flex-shrink-0" style={{
-            background: 'rgba(5,32,74,.20)',
-            color: 'var(--lavender-web)',
-            border: '1px solid var(--oxford-blue)'
-          }}>
-            {avatarInfo.faviconUrl ? (
-              <img
-                src={avatarInfo.faviconUrl}
-                alt={`${avatarInfo.displayName} favicon`}
-                className="w-8 h-8 rounded-sm"
-                onError={(e) => {
-                  const target = e.currentTarget as HTMLImageElement;
-                  target.style.display = 'none';
-                  const nextElement = target.nextElementSibling as HTMLElement;
-                  if (nextElement) {
-                    nextElement.style.display = 'block';
-                  }
-                }}
-              />
-            ) : null}
-            <span
-              className={`font-semibold ${avatarInfo.faviconUrl ? 'hidden' : 'block'}`}
-            >
-              {avatarInfo.initials}
-            </span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-lg font-semibold text-white mb-1 truncate">
-              {(() => {
-                const slug = deriveCompanySlug({ company: company ?? undefined, company_url: companyUrl ?? undefined });
-                return slug ? (
-                  <Link
-                    href={`/companies/${slug}`}
-                    onClick={e => { e.stopPropagation(); onSaveState?.(); }}
-                    className="group/companylink inline-flex items-baseline gap-1 border-b border-dashed border-white/20 hover:text-[var(--wisteria)] hover:border-[var(--wisteria)]/60 transition-colors"
-                  >
-                    {company ?? "Stealth Company"}
-                    <span aria-hidden="true" className="text-[0.7em] opacity-50 group-hover/companylink:opacity-100 transition-opacity">↗</span>
-                  </Link>
-                ) : (company ?? "Stealth Company");
-              })()}
-            </h3>
-            <div className="text-xs text-neutral-300 mb-1 h-8 overflow-hidden">
-              <div className="line-clamp-2">
-                {companyInfo && companyInfo.length > 0
-                  ? (companyInfo.length > 80 ? `${companyInfo.substring(0, 80)}...` : companyInfo)
-                  : 'Technology company'
-                }
-              </div>
-            </div>
-            <div className="text-xs text-neutral-400 flex items-center gap-1.5 flex-wrap">
-              <span>
-                {published !== "N/A" && typeof published === 'string'
-                  ? `${published.split(' • ')[0]} • ${published.split(' • ')[1] || 'recently'}`
-                  : 'Recently'
-                }
-              </span>
-              {isStale && (
-                <span
-                  className="inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-medium whitespace-nowrap"
-                  style={{ background: 'rgba(234,179,8,.15)', color: '#eab308', border: '1px solid rgba(234,179,8,.3)' }}
-                  title="This listing is over 30 days old and may no longer be open — but the contact info below is still worth reaching out to."
-                >
-                  May be outdated
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Contact Name - Fixed Height */}
-        <div className="h-[36px] sm:h-[40px] mt-3">
-          <span className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider">Contact</span>
-          <div className="text-sm font-medium text-neutral-900 dark:text-white truncate mt-1">
-            {name && name !== company ? name : (name || "Unknown")}
-          </div>
-        </div>
-
-        {/* Role - Fixed Height */}
-        <div className="h-[44px] sm:h-[50px] mt-3">
-          <span className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider">Role</span>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {role ? (
-              role.split(',').slice(0, 2).map((singleRole, index) => {
-                const trimmedRole = singleRole.trim();
-                const truncatedRole = trimmedRole.length > 12 ? trimmedRole.substring(0, 12) + '...' : trimmedRole;
-                return (
-                  <span
-                    key={index}
-                    className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-                    style={{
-                      border: '1px solid rgba(180,151,214,.3)',
-                      background: 'rgba(180,151,214,.12)',
-                      color: 'var(--wisteria)'
-                    }}
-                    title={trimmedRole} // Show full text on hover
-                  >
-                    {truncatedRole}
-                  </span>
-                );
-              })
-            ) : (
-              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide" style={{
-                border: '1px solid rgba(180,151,214,.3)',
-                background: 'rgba(180,151,214,.12)',
-                color: 'var(--wisteria)'
-              }}>
-                Founder
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Contact Info - Fixed Height */}
-        <div className="h-[54px] sm:h-[60px] mt-3">
-          <div className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider mb-1">Contact Info</div>
-          <div className="flex flex-wrap gap-1">
-            {linkedinUrl && (
-              <ContactInfoGate
-                feature="LinkedIn Profiles"
-                description="Upgrade to access LinkedIn profiles and generate personalized outreach messages."
-                bypassGate={anonFreePreview}
-                fallback={
-                  <button
-                    onClick={(e) => { if (isSignedIn) e.stopPropagation(); }}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition-colors ${
-                      !isSignedIn
-                        ? 'border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 hover:bg-[var(--wisteria)]/20'
-                        : 'border-yellow-500/30 bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500/20'
-                    }`}
-                    style={!isSignedIn ? { color: 'rgba(180,151,214,0.85)' } : undefined}
-                  >
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                    {!isSignedIn ? 'Try free' : 'LinkedIn'}
-                  </button>
-                }
-              >
-                {isLockedContact(linkedinUrl) ? (
-                  <button type="button" className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs">
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-blue-600"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z" /></svg>
-                    LinkedIn
-                  </button>
-                ) : (
-                  <a href={linkedinUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs" aria-label="LinkedIn profile">
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-blue-600"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM0 8h5v16H0zM8 8h4.8v2.2h.07c.67-1.2 2.3-2.46 4.74-2.46 5.07 0 6 3.34 6 7.68V24h-5V16.4c0-1.81-.03-4.14-2.52-4.14-2.52 0-2.91 1.97-2.91 4v7.74H8z" /></svg>
-                    LinkedIn
-                  </a>
-                )}
-              </ContactInfoGate>
-            )}
-            {emailInfo && (
-              <ContactInfoGate
-                feature="Email Addresses"
-                description="Upgrade to access email addresses and generate personalized outreach messages."
-                bypassGate={anonFreePreview}
-                fallback={
-                  <button
-                    onClick={(e) => { if (isSignedIn) e.stopPropagation(); }}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition-colors ${
-                      !isSignedIn
-                        ? 'border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 hover:bg-[var(--wisteria)]/20'
-                        : 'border-yellow-500/30 bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500/20'
-                    }`}
-                    style={!isSignedIn ? { color: 'rgba(180,151,214,0.85)' } : undefined}
-                  >
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                    {!isSignedIn ? 'Try free' : 'Email'}
-                  </button>
-                }
-              >
-                {isLockedContact(null, emailInfo.href) ? (
-                  <button type="button" className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs">
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-green-600"><path d="M2 6.75A2.75 2.75 0 0 1 4.75 4h14.5A2.75 2.75 0 0 1 19.25 20H4.75A2.75 2.75 0 0 1 2 17.25V6.75Z" /><path d="m4 6 8 6 8-6" opacity=".35" /></svg>
-                    Email
-                  </button>
-                ) : (
-                  <a href={emailInfo.href} className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs" aria-label="Email">
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 text-green-600"><path d="M2 6.75A2.75 2.75 0 0 1 4.75 4h14.5A2.75 2.75 0 0 1 19.25 20H4.75A2.75 2.75 0 0 1 2 17.25V6.75Z" /><path d="m4 6 8 6 8-6" opacity=".35" /></svg>
-                    Email
-                  </a>
-                )}
-              </ContactInfoGate>
-            )}
-            {/* Roles/Careers URL */}
-            {rolesUrl && (
-              <a href={rolesUrl.startsWith('http') ? rolesUrl : `https://${rolesUrl}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-2 py-1 hover:bg-purple-100 dark:border-purple-500/30 dark:bg-purple-500/10 dark:hover:bg-purple-500/20 transition-colors text-xs text-purple-700 dark:text-purple-400" aria-label="Careers">
-                <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3"><path d="M10 6h4a2 2 0 0 1 2 2v1h-8V8a2 2 0 0 1 2-2Zm-4 5h12a2 2 0 0 1 2 2v6H4v-6a2 2 0 0 1 2-2Z" /></svg>
-                Careers
-              </a>
-            )}
-            {/* Company Website */}
-            {companyUrl && (() => {
-              const domain = getDomainFromUrl(companyUrl);
-              if (!domain) return null;
-              const href = companyUrl.startsWith('http') ? companyUrl : `https://${companyUrl}`;
-              return (
-                <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#141522] dark:hover:bg-[#18192a] transition-colors text-xs" aria-label="Website">
-                  <img
-                    src={`https://icons.duckduckgo.com/ip3/${domain}.ico`}
-                    alt=""
-                    className="h-3 w-3 rounded-sm"
-                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/globe.svg'; }}
-                  />
-                  Website
-                </a>
-              );
-            })()}
-          </div>
-        </div>
-
-        {/* Looking For - Fixed Height */}
-        <div className="h-[44px] sm:h-[50px] mt-3">
-          <div className="text-[9px] font-medium text-neutral-400 uppercase tracking-wider mb-1">Looking for</div>
-          <div className="flex flex-wrap gap-1 overflow-hidden">
-            {tags.length > 0 ? (
-              <>
-                {tags.slice(0, 3).map((tag, index) => (
-                  <span key={index} className="tag inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] leading-tight">
-                    {tag}
-                  </span>
-                ))}
-                {restCount > 0 && (
-                  <span className="inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">
-                    +{restCount} more
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className="tag inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] leading-tight">
-                Open to opportunities
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Spacer */}
-        <div className="flex-1"></div>
-
-        {/* Action footer */}
-        <div className="border-t border-neutral-200 dark:border-neutral-700 pt-2">
-          <div className="grid grid-cols-1 gap-1.5 text-xs text-neutral-400 mb-2">
-            <div className="flex flex-col">
-              <span className="text-[9px] font-medium uppercase tracking-wider mb-0.5">Published</span>
-              <span className={isStale ? "text-amber-500" : "text-neutral-600 dark:text-neutral-300"}>{published !== "N/A" ? published.split(' • ')[0] : 'Unknown'}</span>
-            </div>
-          </div>
-          <div className={`grid gap-2 ${apply_url && isValidApplyUrl(apply_url) ? (isSignedIn ? 'grid-cols-2' : 'grid-cols-1') : 'grid-cols-1'}`}>
-            {/* Apply URL button - only show if available and valid */}
-            {apply_url && isValidApplyUrl(apply_url) && (
-              <a
-                href={apply_url.startsWith('http') ? apply_url : `https://${apply_url}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="focus-ring inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm justify-center border border-green-200 bg-green-50 hover:bg-green-100 dark:border-green-500/30 dark:bg-green-500/10 dark:hover:bg-green-500/20 transition-colors text-green-700 dark:text-green-400 font-semibold"
-                aria-label="Apply"
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
-                  <path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" />
-                </svg>
-                Apply
-              </a>
-            )}
-            {/* Save to Dashboard button — only shown to signed-in users */}
-            {isSignedIn && (
-              <button
-                data-tour="tour-save-button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSave({
-                    id,
-                    company,
-                    company_info: companyInfo,
-                    name,
-                    role,
-                    looking_for: lookingForTags.join(', '),
-                    company_url: companyUrl,
-                    url: rolesUrl,
-                    apply_url: apply_url,
-                    linkedinurl: linkedinUrl,
-                    email: emailHref?.replace('mailto:', ''),
-                    published
-                  });
-                }}
-                className="focus-ring inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm justify-center" style={{
-                  background: isSaved ? 'rgba(180,151,214,.3)' : 'linear-gradient(90deg,var(--wisteria),var(--lavender-web))',
-                  color: isSaved ? 'var(--wisteria)' : '#0f1018',
-                  fontWeight: '700'
-                }}
-              >
-                <svg className="w-4 h-4" fill={isSaved ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                </svg>
-                {isSaved ? "Saved" : "Save"}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-}
-
 function tagsFrom(value: any, max = 6): string[] {
   if (isNA(value)) return [];
   const items = String(value)
@@ -507,75 +73,20 @@ function tagsFrom(value: any, max = 6): string[] {
 }
 
 
-function Label({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-block rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-600">
-      {children}
-    </span>
-  );
-}
+const PHONE_PAGE = 20;
+const LIST_PAGE = 25;
 
-function CompanyLogo({ name, companyDomain }: { name: string | null; companyDomain: string | null }) {
-  const [idx, setIdx] = useState(0);
-  const initials = name?.trim()?.slice(0, 2).toUpperCase() || "";
-  const urls = companyDomain
-    ? [
-      `https://logo.clearbit.com/${companyDomain}`,
-      `https://www.google.com/s2/favicons?sz=128&domain=${companyDomain}`,
-    ]
-    : [];
-  const src = idx < urls.length ? urls[idx] : null;
-  return (
-    <div className="h-10 w-10 flex items-center justify-center overflow-hidden rounded-full bg-gray-200 text-xs font-semibold text-gray-700">
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt={companyDomain ?? "logo"}
-          className="h-full w-full object-cover"
-          onError={() => setIdx((i) => i + 1)}
-        />
-      ) : (
-        <span>{initials}</span>
-      )}
-    </div>
-  );
-}
-
-function Visual({ name, companyDomain, linkedinUrl }: { name: string | null; companyDomain: string | null; linkedinUrl: string | null }) {
-  // prefer company logo when domain is available and not gmail
-  if (companyDomain && companyDomain.toLowerCase() !== "gmail.com") {
-    return <CompanyLogo name={name} companyDomain={companyDomain} />;
-  }
-  // else, fall back to LinkedIn OG image attempt, then initials
-  return <Avatar name={name} linkedinUrl={linkedinUrl} />;
-}
-
-function Avatar({ name, linkedinUrl }: { name: string | null; linkedinUrl: string | null }) {
-  const [img, setImg] = useState<string | null>(null);
+// The side panel needs room beside the list; below this the popup is used.
+function useIsWide() {
+  const [wide, setWide] = useState(false);
   useEffect(() => {
-    let ignore = false;
-    if (linkedinUrl) {
-      fetch(`/api/link-preview?url=${encodeURIComponent(linkedinUrl)}`)
-        .then((r) => r.ok ? r.json() : { image: null })
-        .then((d) => {
-          if (!ignore && d?.image) setImg(d.image as string);
-        })
-        .catch(() => { });
-    }
-    return () => { ignore = true; };
-  }, [linkedinUrl]);
-  const initials = name?.trim()?.slice(0, 2).toUpperCase() || "";
-  return (
-    <div className="h-10 w-10 flex items-center justify-center overflow-hidden rounded-full bg-gray-200 text-xs font-semibold text-gray-700">
-      {img ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={img} alt={name ?? "avatar"} className="h-full w-full object-cover" />
-      ) : (
-        <span>{initials}</span>
-      )}
-    </div>
-  );
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return wide;
 }
 
 export default function EntryPage() {
@@ -586,7 +97,11 @@ export default function EntryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
-  const [selectedFounder, setSelectedFounder] = useState<any | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [outreachTarget, setOutreachTarget] = useState<Founder | null>(null);
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const { isPaid } = useSubscription();
+  const isWide = useIsWide();
   const [anonModalCount, setAnonModalCount] = useState(0);
   const [anonViewedIds, setAnonViewedIds] = useState<Set<string>>(new Set());
   const [showSoftGate, setShowSoftGate] = useState(false);
@@ -621,26 +136,21 @@ export default function EntryPage() {
 
   const [sortBy, setSortBy] = useState<"date_desc" | "date_asc" | "company_az">("date_desc");
   const [currentPage, setCurrentPage] = useState(1);
-  const [entriesPerPage, setEntriesPerPage] = useState(8);
+  const [entriesPerPage, setEntriesPerPage] = useState(12);
 
   // Auto-fit entries to viewport height
   useEffect(() => {
     function computeFit() {
       const vh = window.innerHeight;
       const vw = window.innerWidth;
-      const headerHeight = vw < 768 ? 280 : 340;
-      const paginationHeight = 60;
-      const available = vh - headerHeight - paginationHeight;
+      // A list is for scanning, so it scrolls: a fixed, dense page.
+      if (viewMode === "list") return vw < 768 ? PHONE_PAGE : LIST_PAGE;
 
-      if (viewMode === "list") {
-        const rowH = 64;
-        return Math.max(4, Math.floor(available / rowH));
-      } else {
-        const cols = vw >= 1280 ? 4 : vw >= 1024 ? 3 : vw >= 640 ? 2 : 1;
-        const cardH = vw < 640 ? 220 : 260;
-        const rows = Math.max(1, Math.floor(available / cardH));
-        return Math.max(4, rows * cols);
-      }
+      // Cards: only as many as fit this screen.
+      const cols = vw >= 1536 ? 5 : vw >= 1280 ? 4 : vw >= 1024 ? 3 : vw >= 640 ? 2 : 1;
+      const cardH = 500;
+      const rows = Math.max(1, Math.floor((vh - 340) / cardH));
+      return cols === 1 ? 4 : rows * cols;
     }
     // Set initial fit and reset page
     setEntriesPerPage(computeFit());
@@ -797,12 +307,9 @@ export default function EntryPage() {
       const res = await fetch(`/api/opportunities/${id}/reveal`, { method: 'POST' });
       if (!res.ok) return;
       const data = await res.json();
-      setItems(prev => prev.map(it => it.id === id ? { ...it, email: data.email ?? it.email, linkedinurl: data.linkedinurl ?? it.linkedinurl, url: data.url ?? it.url } : it));
-      setSelectedFounder((prev: any) => {
-        if (!prev || prev.id !== id) return prev;
-        const resolved = chooseLinks({ ...prev, email: data.email, linkedinurl: data.linkedinurl, url: data.url });
-        return { ...prev, linkedinUrl: resolved.linkedinUrl, emailHref: resolved.emailHref };
-      });
+      setItems(prev => prev.map(it => it.id === id
+        ? { ...it, __revealed: chooseLinks({ email: data.email, linkedinurl: data.linkedinurl, url: data.url, company_url: it.company_url }) }
+        : it));
     } catch { /* ignore — card stays locked */ }
   }, []);
 
@@ -958,8 +465,6 @@ export default function EntryPage() {
     return Math.floor(diffMs / (1000 * 60 * 60 * 24));
   }
 
-  const STALE_AFTER_DAYS = 30;
-
   const tagIndex = useMemo<[string, number][]>(() => {
     const counts = new Map<string, number>();
     for (const it of items) {
@@ -972,6 +477,61 @@ export default function EntryPage() {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 50);
   }, [items]);
+
+  function toFounder(it: EntryDoc): Founder {
+    const clean = (v: unknown) => (isNA(v) ? null : String(v));
+    const ms = getEntryDateMs(it);
+    const daysOld = getDaysOld(it.published);
+    const allTags = tagsFrom(it.looking_for, Number.MAX_SAFE_INTEGER);
+    const links = chooseLinks(it);
+    const revealed = it.__revealed;
+    return {
+      id: it.id,
+      company: clean(it.company),
+      companyDomain: links.companyDomain,
+      companyInfo: clean(it.company_info),
+      name: clean(it.name),
+      role: clean(it.role),
+      lookingForTags: allTags.slice(0, 6),
+      restCount: Math.max(0, allTags.length - 6),
+      companyUrl: links.companyUrl,
+      rolesUrl: links.rolesUrl,
+      apply_url: links.apply_url,
+      linkedinUrl: revealed?.linkedinUrl ?? links.linkedinUrl,
+      emailHref: revealed?.emailHref ?? links.emailHref,
+      published: formatPublished(it.published),
+      daysOld,
+      publishedDate: ms ? new Date(ms) : null,
+      isStale: daysOld !== null && daysOld > STALE_AFTER_DAYS,
+    };
+  }
+
+  // Opening a listing. A signed-out visitor spends one of their free previews.
+  const openEntry = (id: string) => {
+    if (!isSignedIn && !anonViewedIds.has(id)) {
+      const newCount = anonModalCount + 1;
+      setAnonModalCount(newCount);
+      if (newCount <= 3) {
+        setAnonViewedIds(prev => new Set(prev).add(id));
+        revealContact(id);
+      }
+      const existing = JSON.parse(localStorage.getItem('ff_anon_views') || '{}');
+      localStorage.setItem('ff_anon_views', JSON.stringify({
+        count: newCount,
+        timestamp: existing.timestamp || Date.now()
+      }));
+      if (newCount >= 3 && !softGateDismissed) {
+        setShowSoftGate(true);
+        posthog?.capture('soft_gate_shown', { trigger: 'modal_opens', count: newCount });
+      }
+    }
+    setSelectedId(id);
+  };
+
+  const openOutreach = (f: Founder) => {
+    if (isPaid) setOutreachTarget(f);
+    else setShowUpgrade(true);
+  };
 
   if (loading) {
     return (
@@ -1066,6 +626,20 @@ export default function EntryPage() {
   const startIndex = (currentPage - 1) * entriesPerPage;
   const endIndex = startIndex + entriesPerPage;
   const paginatedEntries = filtered.slice(startIndex, endIndex);
+  const founders = paginatedEntries.map(toFounder);
+
+  const selectedEntry = selectedId ? items.find((it) => it.id === selectedId) : undefined;
+  const selected = selectedEntry ? toFounder(selectedEntry) : null;
+  const showPanel = viewMode === "list" && isWide && !!selected;
+  const freePreviewFor = (id: string) => anonCanPreviewNew || anonHasViewed(id);
+  // Where the "Older than 30 days" divider goes on phones.
+  const firstStale = sortBy === "date_desc" ? founders.findIndex((f) => f.isStale) : -1;
+
+  const quickFilters = [
+    { label: "Has apply link", on: onlyRoles, set: setOnlyRoles },
+    { label: "Has email", on: onlyEmail, set: setOnlyEmail },
+    { label: "Has LinkedIn", on: onlyLinkedIn, set: setOnlyLinkedIn },
+  ];
 
   return (
     <div className="min-h-screen" style={{
@@ -1098,7 +672,7 @@ export default function EntryPage() {
 
       <Navigation />
 
-      <main className="max-w-7xl mx-auto px-3 py-4 sm:px-6 sm:py-8 space-y-6">
+      <main className={`${viewMode === "list" ? "max-w-[1600px]" : "max-w-7xl 2xl:max-w-[1600px]"} mx-auto px-3 py-4 sm:px-6 sm:py-8 space-y-6`}>
         {/* Header */}
         <header className="mb-6">
           <div className="mb-3 flex items-center justify-between">
@@ -1159,26 +733,28 @@ export default function EntryPage() {
               </button>
             </div>
 
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {quickFilters.map((f) => (
+                <button
+                  key={f.label}
+                  type="button"
+                  aria-pressed={f.on}
+                  onClick={() => f.set(!f.on)}
+                  className="rounded-full border px-3 py-1.5 text-xs transition-colors"
+                  style={{
+                    borderColor: f.on ? 'rgba(180,151,214,.5)' : 'rgba(255,255,255,.1)',
+                    background: f.on ? 'rgba(180,151,214,.15)' : 'transparent',
+                    color: f.on ? '#fff' : '#ccceda',
+                  }}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
             {/* Expandable filter options */}
             {mobileFiltersOpen && (
               <div className="mt-3 grid gap-3 md:grid-cols-[1fr_auto] md:items-start md:gap-4">
-                <div className="grid gap-2">
-                  <div className="text-[10px] md:text-xs uppercase tracking-wider text-neutral-500 font-semibold">Filter by content</div>
-                  <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
-                    <label className="inline-flex items-center gap-1.5 md:gap-2 rounded-lg border border-white/10 bg-[#141522] px-2.5 md:px-3 py-1.5 text-xs md:text-sm text-neutral-200">
-                      <input type="checkbox" checked={onlyRoles} onChange={(e) => setOnlyRoles(e.target.checked)} className="text-[var(--amber)] focus:ring-[var(--amber)]" />
-                      Apply Link
-                    </label>
-                    <label className="inline-flex items-center gap-1.5 md:gap-2 rounded-lg border border-white/10 bg-[#141522] px-2.5 md:px-3 py-1.5 text-xs md:text-sm text-neutral-200">
-                      <input type="checkbox" checked={onlyLinkedIn} onChange={(e) => setOnlyLinkedIn(e.target.checked)} className="text-[var(--amber)] focus:ring-[var(--amber)]" />
-                      LinkedIn
-                    </label>
-                    <label className="inline-flex items-center gap-1.5 md:gap-2 rounded-lg border border-white/10 bg-[#141522] px-2.5 md:px-3 py-1.5 text-xs md:text-sm text-neutral-200">
-                      <input type="checkbox" checked={onlyEmail} onChange={(e) => setOnlyEmail(e.target.checked)} className="text-[var(--amber)] focus:ring-[var(--amber)]" />
-                      Email
-                    </label>
-                  </div>
-                </div>
                 <div className="grid gap-2">
                   <div className="text-[10px] md:text-xs uppercase tracking-wider text-neutral-500 font-semibold">Sort</div>
                   <select
@@ -1211,181 +787,53 @@ export default function EntryPage() {
             </div>
           ) : (
             <>
-              <div key={viewMode}>
-                {viewMode === "grid" ? (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {paginatedEntries.map((it, idx) => {
-                      const rawDate = (it as any).published;
-                      const published = formatPublished(rawDate);
-                      const daysOld = getDaysOld(rawDate);
-                      const isStale = daysOld !== null && daysOld > STALE_AFTER_DAYS;
-                      const company = isNA((it as any).company) ? null : String((it as any).company);
-                      const companyInfo = isNA((it as any).company_info) ? null : String((it as any).company_info);
-                      const role = isNA((it as any).role) ? null : String((it as any).role);
-                      const name = isNA((it as any).name) ? null : String((it as any).name);
-                      const lookingForTags = tagsFrom((it as any).looking_for, 6);
-                      const restCount = Math.max(
-                        0,
-                        String((it as any).looking_for ?? "")
-                          .split(",")
-                          .map((t) => t.trim())
-                          .filter((t) => t.length > 0 && !isNA(t)).length - lookingForTags.length
-                      );
-                      const { companyUrl, rolesUrl, apply_url, linkedinUrl, emailHref, companyDomain } = chooseLinks(it);
-                      return (
-                        <EntryCard
-                          key={it.id}
-                          id={it.id}
-                          company={company}
-                          companyDomain={companyDomain}
-                          companyInfo={companyInfo}
-                          published={published}
-                          isStale={isStale}
-                          name={name}
-                          role={role}
-                          lookingForTags={lookingForTags}
-                          restCount={restCount}
-                          companyUrl={companyUrl}
-                          rolesUrl={rolesUrl}
-                          apply_url={apply_url}
-                          linkedinUrl={linkedinUrl}
-                          emailHref={emailHref}
-                          onSave={saveJob}
-                          isSaved={savedJobIds.has(it.id)}
-                          isSignedIn={!!isSignedIn}
-                          anonFreePreview={anonCanPreviewNew || anonHasViewed(it.id)}
-                          onSaveState={saveOppsState}
-                          dataTour={idx === 0 ? 'tour-entry-card' : undefined}
-                          onCardClick={() => {
-                            if (!isSignedIn && !anonViewedIds.has(it.id)) {
-                              const newCount = anonModalCount + 1;
-                              setAnonModalCount(newCount);
-                              if (newCount <= 3) {
-                                setAnonViewedIds(prev => new Set(prev).add(it.id));
-                                revealContact(it.id);
-                              }
-                              const existing = JSON.parse(localStorage.getItem('ff_anon_views') || '{}');
-                              localStorage.setItem('ff_anon_views', JSON.stringify({
-                                count: newCount,
-                                timestamp: existing.timestamp || Date.now()
-                              }));
-                              if (newCount >= 3 && !softGateDismissed) {
-                                setShowSoftGate(true);
-                                posthog?.capture('soft_gate_shown', { trigger: 'modal_opens', count: newCount });
-                              }
-                            }
-                            setSelectedFounder({
-                              id: it.id,
-                              company,
-                              companyInfo,
-                              name,
-                              role,
-                              lookingForTags,
-                              restCount,
-                              companyUrl,
-                              rolesUrl,
-                              apply_url,
-                              linkedinUrl,
-                              emailHref,
-                              published,
-                              isStale
-                            });
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="rounded-xl overflow-hidden"
+              {viewMode === "grid" ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                  {founders.map((f, idx) => (
+                    <EntryCard
+                      key={f.id}
+                      founder={f}
+                      isSaved={savedJobIds.has(f.id)}
+                      isSignedIn={!!isSignedIn}
+                      anonFreePreview={freePreviewFor(f.id)}
+                      onSave={saveJob}
+                      onCardClick={() => openEntry(f.id)}
+                      onOutreach={() => openOutreach(f)}
+                      onSaveState={saveOppsState}
+                      dataTour={idx === 0 ? 'tour-entry-card' : undefined}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-start gap-4">
+                  <div className="flex-1 min-w-0 rounded-xl overflow-hidden"
                     style={{ border: "1px solid rgba(255,255,255,.06)", background: "rgba(255,255,255,.02)" }}>
-                    {/* List header row */}
-                    <div className="flex items-center gap-3 px-4 h-10 text-[10px] font-semibold text-neutral-500 uppercase tracking-wider border-b border-white/6">
-                      <div className="w-8 flex-shrink-0" />
-                      <div className="w-[160px] flex-shrink-0">Company</div>
-                      <div className="w-[140px] flex-shrink-0 hidden sm:block">Contact</div>
-                      <div className="w-[120px] flex-shrink-0 hidden md:block">Role</div>
-                      <div className="flex-1 hidden lg:block">Tags</div>
-                      <div className="flex-shrink-0">Info</div>
-                      <div className="w-[28px] flex-shrink-0" />
-                      <div className="w-[100px] text-right flex-shrink-0">Date</div>
-                    </div>
-                    {paginatedEntries.map((it, idx) => {
-                      const rawDate = (it as any).published;
-                      const published = formatPublished(rawDate);
-                      const daysOld = getDaysOld(rawDate);
-                      const isStale = daysOld !== null && daysOld > STALE_AFTER_DAYS;
-                      const company = isNA((it as any).company) ? null : String((it as any).company);
-                      const role = isNA((it as any).role) ? null : String((it as any).role);
-                      const name = isNA((it as any).name) ? null : String((it as any).name);
-                      const lookingForTags = tagsFrom((it as any).looking_for, 6);
-                      const { companyUrl, rolesUrl, apply_url, linkedinUrl, emailHref, companyDomain } = chooseLinks(it);
-                      const companyInfo = isNA((it as any).company_info) ? null : String((it as any).company_info);
-                      const restCount = Math.max(
-                        0,
-                        String((it as any).looking_for ?? "")
-                          .split(",")
-                          .map((t) => t.trim())
-                          .filter((t) => t.length > 0 && !isNA(t)).length - lookingForTags.length
-                      );
-                      return (
-                        <EntryRow
-                          key={it.id}
-                          id={it.id}
-                          company={company}
-                          companyDomain={companyDomain}
-                          name={name}
-                          role={role}
-                          lookingForTags={lookingForTags}
-                          linkedinUrl={linkedinUrl}
-                          emailHref={emailHref}
-                          companyUrl={companyUrl}
-                          published={published}
-                          isStale={isStale}
-                          isSaved={savedJobIds.has(it.id)}
-                          isSignedIn={!!isSignedIn}
-                          onSave={saveJob}
-                          onCardClick={() => {
-                            if (!isSignedIn && !anonViewedIds.has(it.id)) {
-                              const newCount = anonModalCount + 1;
-                              setAnonModalCount(newCount);
-                              if (newCount <= 3) {
-                                setAnonViewedIds(prev => new Set(prev).add(it.id));
-                                revealContact(it.id);
-                              }
-                              const existing = JSON.parse(localStorage.getItem('ff_anon_views') || '{}');
-                              localStorage.setItem('ff_anon_views', JSON.stringify({
-                                count: newCount,
-                                timestamp: existing.timestamp || Date.now()
-                              }));
-                              if (newCount >= 3 && !softGateDismissed) {
-                                setShowSoftGate(true);
-                                posthog?.capture('soft_gate_shown', { trigger: 'modal_opens', count: newCount });
-                              }
-                            }
-                            setSelectedFounder({
-                              id: it.id,
-                              company,
-                              companyInfo,
-                              name,
-                              role,
-                              lookingForTags,
-                              restCount,
-                              companyUrl,
-                              rolesUrl,
-                              apply_url,
-                              linkedinUrl,
-                              emailHref,
-                              published,
-                              isStale
-                            });
-                          }}
-                          even={idx % 2 === 0}
-                        />
-                      );
-                    })}
+                    <ListHeader compact={showPanel} />
+                    {founders.map((f, idx) => (
+                      <React.Fragment key={f.id}>
+                        {idx === firstStale && idx > 0 && (
+                          <div className="md:hidden px-3 py-2 text-xs font-semibold text-neutral-400 bg-white/[.03] border-b border-white/10">Older than 30 days</div>
+                        )}
+                        <PhoneRow founder={f} onOpen={() => openEntry(f.id)} />
+                        <EntryRow founder={f} compact={showPanel} selected={showPanel && f.id === selectedId} onOpen={() => openEntry(f.id)} />
+                      </React.Fragment>
+                    ))}
                   </div>
-                )}
-              </div>
+                  {showPanel && selected && (
+                    <div className="sticky top-24 h-[calc(100vh-10rem)] w-[42%] min-w-[400px] max-w-[600px] flex-shrink-0">
+                      <SidePanel
+                        founder={selected}
+                        isSaved={savedJobIds.has(selected.id)}
+                        anonFreePreview={freePreviewFor(selected.id)}
+                        onClose={() => setSelectedId(null)}
+                        onSave={saveJob}
+                        onOutreach={() => openOutreach(selected)}
+                        onSaveState={saveOppsState}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Pagination */}
               {totalPages > 1 && (
@@ -1453,16 +901,31 @@ export default function EntryPage() {
         </div>
 
         {/* Founder Detail Modal */}
-        {selectedFounder && (
+        {selected && !showPanel && (
           <FounderDetailModal
-            founderData={selectedFounder}
-            onClose={() => setSelectedFounder(null)}
+            founderData={selected}
+            onClose={() => setSelectedId(null)}
             onSave={saveJob}
-            isSaved={savedJobIds.has(selectedFounder.id)}
-            anonFreePreview={anonCanPreviewNew || anonHasViewed(selectedFounder.id)}
+            isSaved={savedJobIds.has(selected.id)}
+            anonFreePreview={freePreviewFor(selected.id)}
             onSaveState={saveOppsState}
+            onOutreach={isSignedIn ? () => openOutreach(selected) : undefined}
           />
         )}
+
+        {outreachTarget && (
+          <IntegratedOutreachModal
+            jobData={jobData(outreachTarget)}
+            userProfile={null}
+            onClose={() => setOutreachTarget(null)}
+          />
+        )}
+        <PaywallModal
+          isOpen={showUpgrade}
+          onClose={() => setShowUpgrade(false)}
+          feature="AI Outreach"
+          description="Upgrade to generate personalized outreach messages."
+        />
       </main>
 
       {/* Soft Gate Banner — shown after 3 modal opens for anonymous users */}

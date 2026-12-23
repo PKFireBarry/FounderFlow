@@ -35,9 +35,10 @@ interface FounderDetailModalProps {
   isHomePage?: boolean;
   anonFreePreview?: boolean;
   onSaveState?: () => void;
+  onOutreach?: () => void;
 }
 
-export default function FounderDetailModal({ founderData, onClose, onSave, isSaved, isHomePage = false, anonFreePreview = false, onSaveState }: FounderDetailModalProps) {
+export default function FounderDetailModal({ founderData, onClose, onSave, isSaved, isHomePage = false, anonFreePreview = false, onSaveState, onOutreach }: FounderDetailModalProps) {
   const getDomainFromUrl = (input?: string | null): string | null => {
     if (!input) return null;
     let str = input.trim();
@@ -512,6 +513,14 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
               <span className="text-[10px] text-neutral-600 hidden sm:inline">Unlock all features</span>
             </div>
           ) : null}
+          {isSignedIn && onOutreach && (
+            <button
+              onClick={onOutreach}
+              className="focus-ring rounded-lg px-3 py-1.5 text-xs font-semibold border border-[var(--wisteria)]/40 text-[var(--wisteria)] hover:bg-[var(--wisteria)]/10"
+            >
+              Generate Outreach
+            </button>
+          )}
         </div>
       </div>
       <PaywallModal
