@@ -321,6 +321,7 @@ export default function EntryPage() {
             const { data, ts } = JSON.parse(raw);
             if (Date.now() - ts < CACHE_TTL) {
               setItems(data as EntryDoc[]);
+              setLoadingRest(false);
               setLoading(false);
               return;
             }
