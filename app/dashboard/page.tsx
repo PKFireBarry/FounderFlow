@@ -13,7 +13,7 @@ import ProfileEditor from '../components/ProfileEditor';
 import ArchiveTab from '../components/ArchiveTab';
 import ConfirmationModal from '../components/ConfirmationModal';
 import EntryCard from '../opportunities/components/EntryCard';
-import { ApplyIcon, ChatIcon, LockIcon } from '../opportunities/components/Icons';
+import { ApplyIcon, BookmarkIcon, ChatIcon, LockIcon } from '../opportunities/components/Icons';
 import { externalHref, STALE_AFTER_DAYS, type Founder } from '../opportunities/components/founder';
 import NotificationSettings from '../components/NotificationSettings';
 import { useSubscription } from '../hooks/useSubscription';
@@ -43,6 +43,44 @@ interface UserProfile {
   resumeText: string;
   goals: string;
   resumeFilename: string;
+}
+
+// One width for the tabs and all three panels, so nothing shifts when you switch.
+const CONTAINER = 'mx-auto max-w-7xl 2xl:max-w-[1600px] px-4';
+const PANEL = 'rounded-2xl border border-white/10 bg-[#11121b] p-4 sm:p-6';
+const FIELD = 'focus-ring rounded-lg border border-white/10 bg-[#141522] px-3 py-2 text-sm text-white';
+
+const TABS = [
+  { key: 'contacts', label: 'Contacts', paid: false },
+  { key: 'context', label: 'Context Settings', paid: true },
+  { key: 'archive', label: 'Archive', paid: true },
+] as const;
+
+const PAGE_BTN = 'focus-ring rounded-lg border border-white/10 px-3 py-1.5 text-sm text-[#ccceda] transition-colors hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-40';
+
+// Same outline as a contact card, so the grid doesn't jump when the contacts arrive.
+function ContactSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col rounded-2xl border border-white/10 bg-[#11121b] p-4">
+      <div className="flex items-start gap-3">
+        <div className="skeleton h-12 w-12 shrink-0" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="skeleton h-4 w-3/4" />
+          <div className="skeleton h-3 w-full" />
+          <div className="skeleton h-3 w-1/2" />
+        </div>
+      </div>
+      <div className="mt-6 space-y-3">
+        <div className="skeleton h-3 w-1/3" />
+        <div className="skeleton h-6 w-2/3" />
+        <div className="skeleton h-6 w-1/2" />
+      </div>
+      <div className="mt-8 border-t border-white/10 pt-4">
+        <div className="skeleton h-3 w-full" />
+        <div className="skeleton mt-4 h-10 w-full" />
+      </div>
+    </div>
+  );
 }
 
 const META_LABEL = "text-[9px] font-semibold uppercase tracking-wider text-neutral-500 mb-0.5";
@@ -389,7 +427,9 @@ export default function Dashboard() {
   // Pagination
   const totalEntries = sortedJobs.length;
   const totalPages = Math.ceil(totalEntries / entriesPerPage);
-  const startIndex = (currentPage - 1) * entriesPerPage;
+  // Removing the only contact on the last page steps back a page instead of showing an empty one.
+  const page = Math.min(currentPage, Math.max(1, totalPages));
+  const startIndex = (page - 1) * entriesPerPage;
   const endIndex = startIndex + entriesPerPage;
   const paginatedJobs = sortedJobs.slice(startIndex, endIndex);
 
@@ -404,10 +444,10 @@ export default function Dashboard() {
     return (
       <div className="min-h-screen">
         <Navigation />
-        <div className="flex items-center justify-center min-h-[calc(100vh-4rem)]">
-          <div className="text-center">
+        <div className="flex items-center justify-center min-h-[calc(100vh-4rem)] px-4">
+          <div className={`${PANEL} max-w-md text-center`}>
             <h1 className="text-2xl font-semibold text-white mb-2">Welcome to Founder Flow</h1>
-            <p className="text-[#ccceda] mb-6">Sign in to save opportunities and manage your outreach</p>
+            <p className="text-[#ccceda]">Sign in to save opportunities and manage your outreach</p>
           </div>
         </div>
       </div>
@@ -419,158 +459,99 @@ export default function Dashboard() {
       <Navigation />
 
       {/* Tabs */}
-      <div className="mx-auto max-w-7xl 2xl:max-w-[1600px] px-4 pt-4 sm:pt-6">
-        <div role="tablist" aria-label="Page sections" className="inline-flex rounded-xl border border-white/10 panel p-1 text-sm">
-          <button
-            id="tab-contacts-btn"
-            role="tab"
-            aria-selected={activeTab === 'contacts'}
-            aria-controls="tab-contacts"
-            className={`tab-btn focus-ring rounded-lg px-3 py-1.5 ${activeTab === 'contacts' ? 'bg-[var(--lavender-web)] text-[#0f1018]' : 'text-neutral-200'
-              }`}
-            onClick={() => setActiveTab('contacts')}
-          >
-            Contacts
-          </button>
-          <button
-            id="tab-context-btn"
-            role="tab"
-            aria-selected={activeTab === 'context'}
-            aria-controls="tab-context"
-            data-tour="tour-resume-upload"
-            className={`tab-btn focus-ring rounded-lg px-3 py-1.5 ${activeTab === 'context' ? 'bg-[var(--lavender-web)] text-[#0f1018]' : 'text-neutral-200'
-              } ${!isPaid ? 'relative' : ''}`}
-            onClick={() => {
-              if (isPaid) {
-                setActiveTab('context');
-              } else {
-                setShowPaywall(true);
-              }
-            }}
-          >
-            <span className="flex items-center gap-1.5">
-              Context Settings
-              {!isPaid && (
-                <svg className="w-3 h-3 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-              )}
-            </span>
-          </button>
-          <button
-            id="tab-archive-btn"
-            role="tab"
-            aria-selected={activeTab === 'archive'}
-            aria-controls="tab-archive"
-            className={`tab-btn focus-ring rounded-lg px-3 py-1.5 ${activeTab === 'archive' ? 'bg-[var(--lavender-web)] text-[#0f1018]' : 'text-neutral-200'
-              } ${!isPaid ? 'relative' : ''}`}
-            onClick={() => {
-              if (isPaid) {
-                setActiveTab('archive');
-              } else {
-                setShowPaywall(true);
-              }
-            }}
-          >
-            <span className="flex items-center gap-1.5">
-              Archive
-              {!isPaid && (
-                <svg className="w-3 h-3 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-              )}
-            </span>
-          </button>
+      <div className={`${CONTAINER} pt-4 sm:pt-6`}>
+        <div role="tablist" aria-label="Page sections" className="flex w-full sm:inline-flex sm:w-auto gap-1 rounded-xl border border-white/10 panel p-1 text-sm">
+          {TABS.map((tab) => {
+            const selected = activeTab === tab.key;
+            const locked = tab.paid && !isPaid;
+            return (
+              <button
+                key={tab.key}
+                id={`tab-${tab.key}-btn`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`tab-${tab.key}`}
+                data-tour={tab.key === 'context' ? 'tour-resume-upload' : undefined}
+                className={`tab-btn focus-ring inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 sm:px-4 py-2 font-medium ${selected ? 'bg-[var(--lavender-web)] text-[#0f1018]' : 'text-neutral-300'}`}
+                onClick={() => {
+                  if (locked) setShowPaywall(true);
+                  else setActiveTab(tab.key);
+                }}
+              >
+                {tab.label}
+                {locked && <LockIcon className="h-3 w-3 text-yellow-400" />}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Contacts Tab */}
       {activeTab === 'contacts' && (
-        <section id="tab-contacts" role="tabpanel" aria-labelledby="tab-contacts-btn" data-tour="tour-saved-contacts" className="mx-auto max-w-7xl 2xl:max-w-[1600px] px-4 py-6 sm:py-8">
-          {/* Page title and meta */}
-          <div className="mb-4 flex items-center justify-between">
+        <section id="tab-contacts" role="tabpanel" aria-labelledby="tab-contacts-btn" data-tour="tour-saved-contacts" className={`${CONTAINER} py-5 sm:py-8`}>
+          {/* Page title and count */}
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h1 className="text-lg sm:text-xl font-semibold text-white">Saved Founder Contacts</h1>
-            <span className="hidden sm:inline text-sm text-[#ccceda]">Showing {paginatedJobs.length} of {totalEntries}</span>
+            {!loading && (
+              <span className="text-xs sm:text-sm text-[#ccceda]">Showing {paginatedJobs.length} of {totalEntries}</span>
+            )}
           </div>
 
-          {/* Controls above cards: Sort + keyword search */}
-          <div className="mb-4 grid gap-3 lg:grid-cols-12">
-            <div className="lg:col-span-3 flex flex-wrap items-center gap-2">
-              <label className="text-sm text-[#ccceda]">Sort</label>
-              <select
-                className="focus-ring rounded-xl border border-white/10 panel px-3 py-2 text-sm text-white"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-              >
+          {/* Search, sort and page size */}
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <div className="relative w-full md:w-auto md:flex-1">
+              <svg className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-[#a9abb6]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              {/* paddingLeft is inline because the global input style would override the class */}
+              <input
+                type="search"
+                aria-label="Search saved contacts"
+                placeholder="Search by keywords"
+                className={`${FIELD} w-full placeholder-[#a9abb6]`}
+                style={{ paddingLeft: '2.25rem' }}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-[#ccceda]">
+              Sort
+              <select className={FIELD} value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
                 <option className="text-neutral-900" value="most_recent">Most Recent</option>
                 <option className="text-neutral-900" value="last_outreach">Last Outreach</option>
                 <option className="text-neutral-900" value="a_to_z">A → Z</option>
               </select>
-            </div>
-            <div className="lg:col-span-6">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search by keywords"
-                  className="w-full rounded-xl border border-white/10 panel px-3.5 py-2 text-sm text-white placeholder-[#a9abb6] focus:outline-none focus:ring-2"
-                  style={{ "--tw-ring-color": "var(--lavender-web)" } as React.CSSProperties}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#a9abb6]">⌘K</span>
-              </div>
-            </div>
-            <div className="lg:col-span-3 flex items-center justify-end gap-2">
-              <label className="text-sm text-[#ccceda]">
-                Per page
-                <select
-                  value={entriesPerPage}
-                  onChange={(e) => setEntriesPerPage(Number(e.target.value))}
-                  className="ml-2 rounded-lg border border-white/10 panel px-2 py-1 text-sm text-white"
-                >
-                  <option value="8">8</option>
-                  <option value="25">25</option>
-                  <option value="50">50</option>
-                </select>
-              </label>
-            </div>
+            </label>
+            <label className="ml-auto md:ml-0 flex items-center gap-2 text-sm text-[#ccceda]">
+              Per page
+              <select className={FIELD} value={entriesPerPage} onChange={(e) => setEntriesPerPage(Number(e.target.value))}>
+                <option className="text-neutral-900" value="8">8</option>
+                <option className="text-neutral-900" value="25">25</option>
+                <option className="text-neutral-900" value="50">50</option>
+              </select>
+            </label>
           </div>
 
           {/* Cards grid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {loading ? (
-              [...Array(8)].map((_, i) => (
-                <article key={i} className="rounded-2xl bg-[#11121b] border border-white/10 overflow-hidden animate-pulse">
-                  <div className="p-4">
-                    <div className="flex items-start gap-3">
-                      <div className="h-12 w-12 bg-white/10 rounded-xl"></div>
-                      <div className="min-w-0 flex-1">
-                        <div className="h-4 bg-white/10 rounded mb-2"></div>
-                        <div className="h-3 bg-white/10 rounded w-2/3"></div>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))
+              [...Array(8)].map((_, i) => <ContactSkeleton key={i} />)
             ) : paginatedJobs.length === 0 ? (
-              <div className="col-span-full text-center py-16">
-                <div className="w-16 h-16 panel rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                  </svg>
+              <div className="col-span-full rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-14 text-center">
+                <div className="w-14 h-14 panel rounded-full flex items-center justify-center mx-auto mb-4">
+                  <BookmarkIcon className="h-6 w-6 text-[var(--wisteria)]" />
                 </div>
-                <h3 className="text-lg font-medium text-white mb-2">No contacts found</h3>
+                <h3 className="text-lg font-medium text-white mb-2">{searchQuery ? 'No contacts found' : 'No saved contacts yet'}</h3>
                 <p className="text-[#ccceda] mb-6 max-w-sm mx-auto">
                   {searchQuery ? 'Try adjusting your search terms.' : 'Browse opportunities and save contacts to start building your network.'}
                 </p>
-                {!searchQuery && (
-                  <Link
-                    href="/opportunities"
-                    className="btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm font-medium rounded-lg transition-all"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                    </svg>
+                {searchQuery ? (
+                  <button type="button" onClick={() => setSearchQuery('')} className="btn btn-ghost">
+                    Clear search
+                  </button>
+                ) : (
+                  <Link href="/opportunities" className="btn btn-primary">
                     Browse the Directory
                   </Link>
                 )}
@@ -676,51 +657,38 @@ export default function Dashboard() {
           </div>
 
           {/* Pagination */}
-          {totalPages > 1 && (
-            <nav className="mt-6 flex items-center justify-center gap-1">
-              <button
-                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                disabled={currentPage === 1}
-                className={`rounded-lg px-2.5 py-1.5 text-sm transition-colors ${currentPage === 1
-                    ? 'opacity-50 cursor-not-allowed text-[#ccceda]'
-                    : 'text-[#ccceda] hover:text-white hover:bg-white/5'
-                  }`}
-              >
+          {!loading && totalPages > 1 && (
+            <nav aria-label="Pages" className="mt-8 flex flex-wrap items-center justify-center gap-1.5">
+              <button type="button" onClick={() => setCurrentPage(Math.max(1, page - 1))} disabled={page === 1} className={PAGE_BTN}>
                 Prev
               </button>
               {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
                 let pageNum;
                 if (totalPages <= 5) {
                   pageNum = i + 1;
-                } else if (currentPage <= 3) {
+                } else if (page <= 3) {
                   pageNum = i + 1;
-                } else if (currentPage >= totalPages - 2) {
+                } else if (page >= totalPages - 2) {
                   pageNum = totalPages - 4 + i;
                 } else {
-                  pageNum = currentPage - 2 + i;
+                  pageNum = page - 2 + i;
                 }
 
                 return (
                   <button
                     key={pageNum}
+                    type="button"
+                    aria-current={page === pageNum ? 'page' : undefined}
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`rounded-lg px-2.5 py-1.5 text-sm transition-colors ${currentPage === pageNum
-                        ? 'bg-[var(--lavender-web)] text-black'
-                        : 'text-[#ccceda] hover:text-white hover:bg-white/5'
-                      }`}
+                    className={page === pageNum
+                      ? 'focus-ring min-w-9 rounded-lg border border-transparent bg-[var(--lavender-web)] px-3 py-1.5 text-sm font-semibold text-[#0f1018]'
+                      : `${PAGE_BTN} min-w-9`}
                   >
                     {pageNum}
                   </button>
                 );
               })}
-              <button
-                onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                disabled={currentPage === totalPages}
-                className={`rounded-lg px-2.5 py-1.5 text-sm transition-colors ${currentPage === totalPages
-                    ? 'opacity-50 cursor-not-allowed text-[#ccceda]'
-                    : 'text-[#ccceda] hover:text-white hover:bg-white/5'
-                  }`}
-              >
+              <button type="button" onClick={() => setCurrentPage(Math.min(totalPages, page + 1))} disabled={page === totalPages} className={PAGE_BTN}>
                 Next
               </button>
             </nav>
@@ -730,16 +698,17 @@ export default function Dashboard() {
 
       {/* Context Settings Tab */}
       {activeTab === 'context' && (
-        <section id="tab-context" role="tabpanel" aria-labelledby="tab-context-btn" className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
-          <div className="mb-4">
+        <section id="tab-context" role="tabpanel" aria-labelledby="tab-context-btn" className={`${CONTAINER} py-5 sm:py-8`}>
+          <div className="mb-5">
             <h1 className="text-lg sm:text-xl font-semibold text-white">Outreach Context Settings</h1>
             <p className="text-sm text-[#ccceda]">Configure your personal details, AI context, and notification preferences.</p>
           </div>
-          <div className="grid gap-8">
-            <div data-tour="tour-context-section" className="rounded-xl border border-white/10 bg-[#141522] p-6">
+          {/* Very wide screens: reminders sit beside the profile instead of under it */}
+          <div className="grid gap-6 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] 2xl:items-start">
+            <div data-tour="tour-context-section" className={PANEL}>
               <ProfileEditor onProfileUpdate={handleProfileUpdate} />
             </div>
-            <div className="rounded-xl border border-white/10 bg-[#141522] p-6">
+            <div className={PANEL}>
               <NotificationSettings />
             </div>
           </div>
@@ -748,7 +717,7 @@ export default function Dashboard() {
 
       {/* Archive Tab */}
       {activeTab === 'archive' && (
-        <section id="tab-archive" role="tabpanel" aria-labelledby="tab-archive-btn" className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
+        <section id="tab-archive" role="tabpanel" aria-labelledby="tab-archive-btn" className={`${CONTAINER} py-5 sm:py-8`}>
           <ArchiveTab />
         </section>
       )}
@@ -776,14 +745,6 @@ export default function Dashboard() {
         message={`Are you sure you want to remove ${jobToDelete?.name || jobToDelete?.company} from your saved contacts? This action cannot be undone.`}
         confirmText="Remove"
         cancelText="Cancel"
-        confirmButtonClass="bg-red-600 hover:bg-red-700 text-white"
-        icon={
-          <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mx-auto mb-4">
-            <svg className="w-6 h-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-            </svg>
-          </div>
-        }
       />
 
       {/* Paywall Modal */}

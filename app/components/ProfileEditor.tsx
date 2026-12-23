@@ -314,7 +314,7 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
           <div className="block text-sm font-medium text-white mb-2">
             Upload Resume (PDF)
           </div>
-          <div className="flex flex-1 flex-col justify-center rounded-xl border-2 border-dashed border-white/15 bg-white/[0.02] p-6 text-center transition-colors hover:border-[var(--wisteria)]/50">
+          <div className="flex flex-1 flex-col justify-center rounded-xl border-2 border-dashed border-white/15 bg-white/[0.02] p-5 text-center transition-colors hover:border-[var(--wisteria)]/50">
             <input
               ref={fileInputRef}
               type="file"
@@ -326,7 +326,7 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
             {profile.resumeFilename ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-center">
-                  <svg className="w-12 h-12 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-10 h-10 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
@@ -344,7 +344,7 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center justify-center">
-                  <svg className="w-12 h-12 text-[var(--wisteria)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-10 h-10 text-[var(--wisteria)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                   </svg>
                 </div>
@@ -389,7 +389,7 @@ export default function ProfileEditor({ onProfileUpdate }: ProfileEditorProps) {
             value={profile.resumeText}
             onChange={(e) => handleInputChange('resumeText', e.target.value)}
             rows={8}
-            className="w-full flex-1 lg:min-h-[20rem]"
+            className="w-full flex-1 lg:min-h-[14rem]"
             placeholder="If you prefer, you can paste your resume text here instead of uploading a PDF..."
           />
           <p className="text-xs text-neutral-400 mt-2">
