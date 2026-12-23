@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { buildCsp, generateNonce } from '@/lib/csp';
+import { botGuard } from './lib/bot-guard';
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
@@ -12,6 +13,12 @@ const isProtectedRoute = createRouteMatcher([
 const isApiRoute = createRouteMatcher(['/api(.*)', '/trpc(.*)']);
 
 export default clerkMiddleware(async (auth, req) => {
+  // Speed and volume check before anything else. Returns the human check
+  // page, a 429 or a 403 when a visitor looks like a scraper.
+  const { userId } = await auth();
+  const blocked = await botGuard(req, { signedInUserId: userId });
+  if (blocked) return blocked;
+
   if (isProtectedRoute(req)) {
     await auth.protect();
   }
