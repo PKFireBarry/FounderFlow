@@ -694,6 +694,7 @@ export default function EntryPage() {
                 <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 md:w-4 md:h-4 text-neutral-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
+                {/* paddingLeft is inline because the global input style would override the class */}
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
@@ -702,7 +703,7 @@ export default function EntryPage() {
                   type="text"
                   placeholder="Search founders, companies, roles..."
                   className="w-full rounded-lg border border-white/10 bg-[#141522] pl-9 md:pl-10 pr-3 py-2 md:py-2.5 text-sm text-white placeholder-[#a9abb6] focus:outline-none focus:ring-2"
-                  style={{ '--tw-ring-color': 'var(--amber)' } as any}
+                  style={{ '--tw-ring-color': 'var(--amber)', paddingLeft: '2.25rem' } as any}
                 />
                 {searchFocused && (
                   <div
