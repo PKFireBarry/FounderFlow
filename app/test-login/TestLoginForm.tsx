@@ -49,7 +49,7 @@ export default function TestLoginForm({ configured }: { configured: boolean }) {
 
       {!configured ? (
         <p className="text-sm">
-          Not set up yet. Add TEST_LOGIN_SECRET (24 characters or more) in Vercel for Preview only, then redeploy.
+          Not set up yet. Add TEST_LOGIN_SECRET (6 characters or more) in Vercel for Preview only, then redeploy.
         </p>
       ) : isSignedIn ? (
         <div className="text-sm space-y-3">

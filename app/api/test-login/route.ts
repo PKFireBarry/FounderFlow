@@ -3,10 +3,17 @@ import { clerkClient } from '@clerk/nextjs/server';
 import { isAdminEmail, safeEqual } from '@/lib/admin-auth';
 import { db, doc, getDoc, setDoc, deleteDoc } from '@/lib/firebase/server';
 import { TEST_ACCOUNT_EMAIL, TEST_ACCOUNT_EXTERNAL_ID, isTestAccount, testLoginSecret } from '@/lib/preview';
+import { getClientIp } from '@/lib/bot-guard';
+import { SlidingWindowCounter } from '@/lib/bot-guard/windows';
 
 export const dynamic = 'force-dynamic';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The secret may be short, so wrong guesses are capped: per address, and in
+// total. Counted in memory, so per server instance.
+const failedPerIp = new SlidingWindowCounter([{ windowMs: 10 * 60_000, max: 5 }], 10_000);
+const failedTotal = new SlidingWindowCounter([{ windowMs: 60 * 60_000, max: 50 }], 1);
 
 // Made-up resume so icebreaker generation can be tried straight away.
 const SAMPLE_RESUME =
@@ -75,7 +82,13 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null);
   const key = typeof body?.key === 'string' ? body.key.trim() : null;
+  const ip = getClientIp(req) ?? 'unknown';
+  if (failedPerIp.check(ip) || failedTotal.check('all')) {
+    return NextResponse.json({ error: 'Too many wrong tries. Wait a while.' }, { status: 429 });
+  }
   if (!safeEqual(key, secret)) {
+    failedPerIp.hit(ip);
+    failedTotal.hit('all');
     return NextResponse.json({ error: 'Wrong secret.' }, { status: 401 });
   }
   const plan = body?.plan === 'pro' ? 'pro' : 'free';

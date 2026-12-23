@@ -11,7 +11,7 @@ type Env = Record<string, string | undefined>;
 
 export const TEST_ACCOUNT_EXTERNAL_ID = 'founderflow-preview-test';
 export const TEST_ACCOUNT_EMAIL = 'preview-tester@founderflow.space';
-export const MIN_TEST_SECRET_LENGTH = 24;
+export const MIN_TEST_SECRET_LENGTH = 6;
 
 export function isPreviewDeployment(env: Env = process.env): boolean {
   return env.VERCEL_ENV === 'preview';

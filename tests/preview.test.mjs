@@ -5,13 +5,14 @@ import { blockedOnPreview, isTestAccount, testLoginSecret } from '../lib/preview
 
 const SECRET = 'x'.repeat(32);
 
-test('the test login works only on a preview with a long secret', () => {
+test('the test login works only on a preview with a secret of 6 or more', () => {
   assert.equal(testLoginSecret({ VERCEL_ENV: 'preview', TEST_LOGIN_SECRET: SECRET }), SECRET);
   for (const VERCEL_ENV of ['production', 'development', '', undefined]) {
     assert.equal(testLoginSecret({ VERCEL_ENV, TEST_LOGIN_SECRET: SECRET }), null);
   }
   assert.equal(testLoginSecret({ VERCEL_ENV: 'preview' }), null);
-  assert.equal(testLoginSecret({ VERCEL_ENV: 'preview', TEST_LOGIN_SECRET: 'short' }), null);
+  assert.equal(testLoginSecret({ VERCEL_ENV: 'preview', TEST_LOGIN_SECRET: '12345' }), null);
+  assert.equal(testLoginSecret({ VERCEL_ENV: 'preview', TEST_LOGIN_SECRET: '123456' }), '123456');
 });
 
 test('actions are blocked on previews and left alone elsewhere', async () => {
