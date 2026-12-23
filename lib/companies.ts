@@ -47,6 +47,9 @@ export interface CompanyCard {
   types: Record<string, number>;
   /** Newest listing first. */
   keywords: string[];
+  /** What they are looking for, in the listing's own words (newest first), and how many more. */
+  wants: string[];
+  wantsMore: number;
   roleCount: number;
   contactCount: number;
   newest: number;
@@ -197,8 +200,12 @@ function buildCompanyCard(slug: string, entries: EntryRecord[]): CompanyCardWith
     .map(entry => ({ entry, day: dayOf(entry.published) }))
     .sort((a, b) => b.day - a.day);
 
+  const wants = new Map<string, string>();
   for (const { entry, day } of newestFirst) {
     if (isNA(entry.looking_for)) continue;
+    for (const want of String(entry.looking_for).split(/[,;\n]+/).map(w => w.trim()).filter(w => w && !isNA(w))) {
+      if (!wants.has(want.toLowerCase())) wants.set(want.toLowerCase(), want);
+    }
     for (const type of matchCategories(ROLE_TYPES, entry.looking_for)) {
       if (!(type in types)) types[type] = day;
     }
@@ -216,6 +223,8 @@ function buildCompanyCard(slug: string, entries: EntryRecord[]): CompanyCardWith
     kinds: matchCategories(COMPANY_KINDS, info),
     types,
     keywords: [...keywordDays.keys()],
+    wants: [...wants.values()].slice(0, 3),
+    wantsMore: Math.max(0, wants.size - 3),
     keywordDays: [...keywordDays.values()],
     roleCount: record.roleCount,
     contactCount: record.contactCount,
@@ -418,7 +427,7 @@ const getCachedCards = unstable_cache(
     return Array.from(index, ([slug, slugEntries]) => buildCompanyCard(slug, slugEntries))
       .sort((a, b) => a.name.localeCompare(b.name));
   },
-  ['company-cards-v1'],
+  ['company-cards-v2'],
   { revalidate: 3600, tags: ['companies'] }
 );
 

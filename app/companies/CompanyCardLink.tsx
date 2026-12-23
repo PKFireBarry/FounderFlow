@@ -22,8 +22,8 @@ interface Props {
 function CompanyCardLink({ company, today: serverToday, roleDay, roleLabel, onOpen }: Props) {
   const today = useToday(serverToday);
   const day = roleDay ?? company.newest;
-  const tags = company.keywords.slice(0, 3);
-  const more = company.keywords.length - tags.length;
+  const tags = company.wants;
+  const more = company.wantsMore;
   const kinds = company.kinds.slice(0, 2).map((id) => kindLabels.get(id)).filter(Boolean).join(' · ');
 
   return (

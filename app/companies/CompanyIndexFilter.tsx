@@ -138,10 +138,10 @@ export default function CompanyIndexFilter({ companies, today: serverToday }: Pr
   const older = sort === 'newest' ? shown.slice(hiring.length) : [];
 
   return (
-    <div>
+    <div className="xl:grid xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start xl:gap-6">
       <section
         aria-label="Filter companies"
-        className="mb-6 rounded-2xl p-3 sm:p-4"
+        className="mb-6 rounded-2xl p-3 sm:p-4 xl:sticky xl:top-20 xl:mb-0 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto"
         style={{ border: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.03)' }}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -190,7 +190,7 @@ export default function CompanyIndexFilter({ companies, today: serverToday }: Pr
         <ChipRow title="Hiring for" categories={ROLE_TYPES} counts={typeCounts} value={type} onChange={(id) => change({ type: id })} />
         <ChipRow title="What they do" note="from each company’s own description" categories={COMPANY_KINDS} counts={kindCounts} value={kind} onChange={(id) => change({ kind: id })} />
 
-        <div className="scrollbar-none mt-3 flex gap-0.5 overflow-x-auto border-t border-white/6 pt-2.5" role="group" aria-label="First letter">
+        <div className="scrollbar-none mt-3 flex gap-0.5 overflow-x-auto border-t border-white/6 pt-2.5 xl:flex-wrap xl:overflow-visible" role="group" aria-label="First letter">
           {LETTERS.map((l) => (
             <button
               key={l}
@@ -209,6 +209,7 @@ export default function CompanyIndexFilter({ companies, today: serverToday }: Pr
         </div>
       </section>
 
+      <div className="min-w-0">
       <div ref={resultsRef} className="scroll-mt-24">
         <div className="mb-4 flex min-h-[24px] flex-wrap items-center justify-between gap-2 text-sm text-[#ccceda]" aria-live="polite">
           <span>
@@ -253,6 +254,7 @@ export default function CompanyIndexFilter({ companies, today: serverToday }: Pr
       </div>
 
       <AllCompanies companies={companies} />
+      </div>
     </div>
   );
 }
