@@ -9,6 +9,9 @@
 const SCRIPT_HOSTS = [
   'https://*.clerk.accounts.dev',
   'https://clerk.founderflow.space',
+  // Clerk's bot check on sign-up (Cloudflare Turnstile and Clerk Protect).
+  'https://challenges.cloudflare.com',
+  'https://*.protect.clerk.com',
   'https://js.stripe.com',
   'https://us.i.posthog.com',
   'https://us-assets.i.posthog.com',
@@ -23,8 +26,8 @@ export function buildCsp(nonce: string, isDev = process.env.NODE_ENV !== 'produc
     "font-src 'self' data:",
     // The browser no longer talks to Firestore (all reads go through /api), so
     // the Firebase hosts are gone from connect-src.
-    "connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com https://api.stripe.com https://clerk.founderflow.space https://*.clerk.accounts.dev",
-    "frame-src https://js.stripe.com https://clerk.founderflow.space https://*.clerk.accounts.dev",
+    "connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com https://api.stripe.com https://clerk.founderflow.space https://*.clerk.accounts.dev https://*.protect.clerk.com:*",
+    "frame-src https://js.stripe.com https://clerk.founderflow.space https://*.clerk.accounts.dev https://challenges.cloudflare.com https://*.protect.clerk.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

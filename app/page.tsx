@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { SignInButton, useUser } from '@clerk/nextjs';
+import { SignUpButton, useUser } from '@clerk/nextjs';
 import Navigation from './components/Navigation';
 import StructuredData from './components/StructuredData';
 import Footer from './components/Footer';
@@ -417,11 +417,11 @@ export default function Home() {
                       >
                         Browse the Directory →
                       </Link>
-                      <SignInButton mode="modal">
+                      <SignUpButton mode="modal">
                         <button className="btn btn-ghost btn-lg px-10 py-4 text-base font-bold rounded-full">
                           Get Started Free
                         </button>
-                      </SignInButton>
+                      </SignUpButton>
                     </>
                   ) : (
                     <Link href="/opportunities" className="btn btn-primary btn-lg px-10 py-4 text-base font-bold rounded-full">
@@ -747,9 +747,9 @@ export default function Home() {
                   ))}
                 </div>
 
-                <SignInButton mode="modal">
+                <SignUpButton mode="modal">
                   <button className="btn btn-ghost w-full mt-8 py-3 text-sm rounded-xl">Get Started</button>
-                </SignInButton>
+                </SignUpButton>
               </div>
 
               {/* Pro card — 60% */}
@@ -779,11 +779,11 @@ export default function Home() {
                     ))}
                   </div>
 
-                  <SignInButton mode="modal">
+                  <SignUpButton mode="modal">
                     <button className="btn btn-primary w-full mt-8 py-3.5 text-sm rounded-xl font-bold">
                       Start Free Trial
                     </button>
-                  </SignInButton>
+                  </SignUpButton>
                 </div>
               </div>
             </div>
@@ -861,14 +861,14 @@ export default function Home() {
               Browse {totalFounderCount > 0 ? `${totalFounderCount.toLocaleString()}+` : '3,000+'} early-stage founders for free. If you want to reach out, start a 7-day trial. No credit card needed.
             </p>
             {!isSignedIn ? (
-              <SignInButton mode="modal">
+              <SignUpButton mode="modal">
                 <button className="btn btn-primary btn-lg px-10 py-4 text-base font-bold rounded-full">
                   Get Started Free
                   <svg className="w-5 h-5 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                   </svg>
                 </button>
-              </SignInButton>
+              </SignUpButton>
             ) : (
               <Link href="/opportunities" className="btn btn-primary btn-lg px-10 py-4 text-base font-bold rounded-full">
                 Browse Founders
