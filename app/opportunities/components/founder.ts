@@ -83,10 +83,3 @@ export function ageShort(days: number | null): string {
   if (days < 365) return `${Math.max(1, Math.floor(days / 30))}mo`;
   return `${Math.floor(days / 365)}yr`;
 }
-
-/** "1d ago" while fresh, "Jul 2024" once it is over 30 days old. */
-export function ageLong(f: Pick<Founder, 'daysOld' | 'publishedDate' | 'isStale'>): string {
-  if (f.daysOld === null || !f.publishedDate) return '';
-  if (f.isStale) return f.publishedDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  return f.daysOld === 0 ? 'today' : `${f.daysOld}d ago`;
-}

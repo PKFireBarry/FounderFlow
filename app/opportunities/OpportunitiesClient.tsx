@@ -17,7 +17,7 @@ import { isNA, firstNonNA, chooseLinks } from "../../lib/entry-links";
 import TagFilter from "./components/TagFilter";
 import ViewToggle, { type ViewMode } from "./components/ViewToggle";
 import EntryCard from "./components/EntryCard";
-import EntryRow, { ListHeader, PhoneRow } from "./components/EntryRow";
+import EntryRow, { ListHeader } from "./components/EntryRow";
 import SidePanel from "./components/SidePanel";
 import { STALE_AFTER_DAYS, jobData, type Founder } from "./components/founder";
 
@@ -73,20 +73,24 @@ function tagsFrom(value: any, max = 6): string[] {
 }
 
 
-const PHONE_PAGE = 20;
 const LIST_PAGE = 25;
 
+// The list is a wide table, so phones and upright tablets get cards only.
+const LIST_QUERY =
+  "(pointer: fine) and (min-width: 768px), (orientation: landscape) and (min-width: 1024px) and (min-height: 500px)";
 // The side panel needs room beside the list; below this the popup is used.
-function useIsWide() {
-  const [wide, setWide] = useState(false);
+const PANEL_QUERY = "(min-width: 1024px)";
+
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const update = () => setWide(mq.matches);
+    const mq = window.matchMedia(query);
+    const update = () => setMatches(mq.matches);
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
-  }, []);
-  return wide;
+  }, [query]);
+  return matches;
 }
 
 export default function EntryPage() {
@@ -101,7 +105,8 @@ export default function EntryPage() {
   const [outreachTarget, setOutreachTarget] = useState<Founder | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const { isPaid } = useSubscription();
-  const isWide = useIsWide();
+  const isWide = useMediaQuery(PANEL_QUERY);
+  const listAllowed = useMediaQuery(LIST_QUERY);
   const [anonModalCount, setAnonModalCount] = useState(0);
   const [anonViewedIds, setAnonViewedIds] = useState<Set<string>>(new Set());
   const [showSoftGate, setShowSoftGate] = useState(false);
@@ -115,6 +120,8 @@ export default function EntryPage() {
   const [onlyEmail, setOnlyEmail] = useState(false);
   const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  // viewMode is the saved preference; view is what this screen can show.
+  const view: ViewMode = listAllowed ? viewMode : "grid";
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
@@ -144,7 +151,7 @@ export default function EntryPage() {
       const vh = window.innerHeight;
       const vw = window.innerWidth;
       // A list is for scanning, so it scrolls: a fixed, dense page.
-      if (viewMode === "list") return vw < 768 ? PHONE_PAGE : LIST_PAGE;
+      if (view === "list") return LIST_PAGE;
 
       // Cards: only as many as fit this screen.
       const cols = vw >= 1536 ? 5 : vw >= 1280 ? 4 : vw >= 1024 ? 3 : vw >= 640 ? 2 : 1;
@@ -159,7 +166,7 @@ export default function EntryPage() {
     const onResize = () => { setEntriesPerPage(computeFit()); };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [viewMode]);
+  }, [view]);
   const prevFiltersRef = useRef({ q: "", skillsQ: "", onlyRoles: false, onlyLinkedIn: false, onlyEmail: false, sortBy: "date_desc" as "date_desc" | "date_asc" | "company_az", selectedTagsSize: 0 });
   const restoredRef = useRef(false);
 
@@ -630,11 +637,8 @@ export default function EntryPage() {
 
   const selectedEntry = selectedId ? items.find((it) => it.id === selectedId) : undefined;
   const selected = selectedEntry ? toFounder(selectedEntry) : null;
-  const showPanel = viewMode === "list" && isWide && !!selected;
+  const showPanel = view === "list" && isWide && !!selected;
   const freePreviewFor = (id: string) => anonCanPreviewNew || anonHasViewed(id);
-  // Where the "Older than 30 days" divider goes on phones.
-  const firstStale = sortBy === "date_desc" ? founders.findIndex((f) => f.isStale) : -1;
-
   const quickFilters = [
     { label: "Has apply link", on: onlyRoles, set: setOnlyRoles },
     { label: "Has email", on: onlyEmail, set: setOnlyEmail },
@@ -672,14 +676,14 @@ export default function EntryPage() {
 
       <Navigation />
 
-      <main className={`${viewMode === "list" ? "max-w-[1600px]" : "max-w-7xl 2xl:max-w-[1600px]"} mx-auto px-3 py-4 sm:px-6 sm:py-8 space-y-6`}>
+      <main className={`${view === "list" ? "max-w-[1600px]" : "max-w-7xl 2xl:max-w-[1600px]"} mx-auto px-3 py-4 sm:px-6 sm:py-8 space-y-6`}>
         {/* Header */}
         <header className="mb-6">
           <div className="mb-3 flex items-center justify-between">
             <h1 className="text-lg sm:text-xl font-semibold text-white">Browse the Directory</h1>
             <div className="flex items-center gap-3">
               <div className="text-sm text-[#ccceda]">Showing {paginatedEntries.length} of {totalEntries}</div>
-              <ViewToggle value={viewMode} onChange={setViewMode} />
+              {listAllowed && <ViewToggle value={viewMode} onChange={setViewMode} />}
             </div>
           </div>
 
@@ -788,7 +792,7 @@ export default function EntryPage() {
             </div>
           ) : (
             <>
-              {viewMode === "grid" ? (
+              {view === "grid" ? (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {founders.map((f, idx) => (
                     <EntryCard
@@ -810,14 +814,8 @@ export default function EntryPage() {
                   <div className="flex-1 min-w-0 rounded-xl overflow-hidden"
                     style={{ border: "1px solid rgba(255,255,255,.06)", background: "rgba(255,255,255,.02)" }}>
                     <ListHeader compact={showPanel} />
-                    {founders.map((f, idx) => (
-                      <React.Fragment key={f.id}>
-                        {idx === firstStale && idx > 0 && (
-                          <div className="md:hidden px-3 py-2 text-xs font-semibold text-neutral-400 bg-white/[.03] border-b border-white/10">Older than 30 days</div>
-                        )}
-                        <PhoneRow founder={f} onOpen={() => openEntry(f.id)} />
-                        <EntryRow founder={f} compact={showPanel} selected={showPanel && f.id === selectedId} onOpen={() => openEntry(f.id)} />
-                      </React.Fragment>
+                    {founders.map((f) => (
+                      <EntryRow key={f.id} founder={f} compact={showPanel} selected={showPanel && f.id === selectedId} onOpen={() => openEntry(f.id)} />
                     ))}
                   </div>
                   {showPanel && selected && (
