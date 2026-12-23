@@ -73,7 +73,7 @@ function tagsFrom(value: any, max = 6): string[] {
 }
 
 
-const LIST_PAGE = 25;
+const LIST_PAGE = 40;
 
 // The list is a wide table, so phones and upright tablets get cards only.
 const LIST_QUERY =
@@ -102,6 +102,22 @@ export default function EntryPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Keeps the last listing in the panel while it slides shut.
+  const [closingId, setClosingId] = useState<string | null>(null);
+  useEffect(() => {
+    if (selectedId) {
+      setClosingId(selectedId);
+      return;
+    }
+    const timer = setTimeout(() => setClosingId(null), 350);
+    return () => clearTimeout(timer);
+  }, [selectedId]);
+  // The list scrolls inside the window, so a new page starts it at the top again.
+  const listRef = useRef<HTMLDivElement>(null);
+  const scrollListTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    listRef.current?.scrollTo({ top: 0 });
+  };
   const [outreachTarget, setOutreachTarget] = useState<Founder | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const { isPaid } = useSubscription();
@@ -203,6 +219,7 @@ export default function EntryPage() {
         selectedTags: [...selectedTags],
         viewMode, sortBy, currentPage,
         scrollY: window.scrollY,
+        listScroll: listRef.current?.scrollTop ?? 0,
       }));
     } catch { /* ignore */ }
   }, [q, onlyRoles, onlyLinkedIn, onlyEmail, selectedTags, viewMode, sortBy, currentPage]);
@@ -232,6 +249,7 @@ export default function EntryPage() {
         if (s.sortBy) setSortBy(s.sortBy);
         if (s.currentPage) setCurrentPage(s.currentPage);
         if (s.scrollY) setTimeout(() => window.scrollTo({ top: s.scrollY, behavior: 'instant' }), 80);
+        if (s.listScroll) setTimeout(() => listRef.current?.scrollTo({ top: s.listScroll }), 80);
       } catch { /* ignore corrupt state */ }
       sessionStorage.removeItem('ff_opps_state');
     }
@@ -638,6 +656,9 @@ export default function EntryPage() {
   const selectedEntry = selectedId ? items.find((it) => it.id === selectedId) : undefined;
   const selected = selectedEntry ? toFounder(selectedEntry) : null;
   const showPanel = view === "list" && isWide && !!selected;
+  const closingEntry = closingId ? items.find((it) => it.id === closingId) : undefined;
+  const panelFounder = showPanel ? selected : closingEntry ? toFounder(closingEntry) : null;
+  const isList = view === "list" && totalEntries > 0;
   const freePreviewFor = (id: string) => anonCanPreviewNew || anonHasViewed(id);
   const quickFilters = [
     { label: "Has apply link", on: onlyRoles, set: setOnlyRoles },
@@ -646,7 +667,7 @@ export default function EntryPage() {
   ];
 
   return (
-    <div className="min-h-screen" style={{
+    <div className={isList ? "flex h-[100dvh] min-h-[600px] flex-col" : "min-h-screen"} style={{
       background: `
         radial-gradient(900px 500px at 10% -10%, rgba(5,32,74,.12) 0%, transparent 60%),
         radial-gradient(900px 500px at 90% -10%, rgba(180,151,214,.12) 0%, transparent 60%),
@@ -676,9 +697,9 @@ export default function EntryPage() {
 
       <Navigation />
 
-      <main className={`${view === "list" ? "max-w-[1600px]" : "max-w-7xl 2xl:max-w-[1600px]"} mx-auto px-3 py-4 sm:px-6 sm:py-8 space-y-6`}>
+      <main className={isList ? "mx-auto flex w-full max-w-[2200px] min-h-0 flex-1 flex-col px-3 py-3 sm:px-6 sm:py-4" : "max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 py-4 sm:px-6 sm:py-8 space-y-6"}>
         {/* Header */}
-        <header className="mb-6">
+        <header className={isList ? "mb-3 flex-shrink-0" : "mb-6"}>
           <div className="mb-3 flex items-center justify-between">
             <h1 className="text-lg sm:text-xl font-semibold text-white">Browse the Directory</h1>
             <div className="flex items-center gap-3">
@@ -784,7 +805,7 @@ export default function EntryPage() {
         </header>
 
         {/* Main Content */}
-        <section className="mb-6">
+        <section className={isList ? "flex min-h-0 flex-1 flex-col" : "mb-6"}>
           {totalEntries === 0 ? (
             <div className="text-center py-12">
               <div className="text-[#ccceda] text-lg">No entries found</div>
@@ -810,25 +831,37 @@ export default function EntryPage() {
                   ))}
                 </div>
               ) : (
-                <div className="flex items-start gap-4">
-                  <div className="flex-1 min-w-0 rounded-xl overflow-hidden"
+                <div className="flex min-h-0 flex-1">
+                  <div className="flex min-w-0 flex-1 flex-col rounded-xl overflow-hidden"
                     style={{ border: "1px solid rgba(255,255,255,.06)", background: "rgba(255,255,255,.02)" }}>
-                    <ListHeader compact={showPanel} />
-                    {founders.map((f) => (
-                      <EntryRow key={f.id} founder={f} compact={showPanel} selected={showPanel && f.id === selectedId} onOpen={() => openEntry(f.id)} />
-                    ))}
+                    <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+                      <div className="sticky top-0 z-10 bg-[#10111b]">
+                        <ListHeader compact={showPanel} />
+                      </div>
+                      {founders.map((f) => (
+                        <EntryRow key={f.id} founder={f} compact={showPanel} selected={showPanel && f.id === selectedId} onOpen={() => openEntry(f.id)} />
+                      ))}
+                    </div>
                   </div>
-                  {showPanel && selected && (
-                    <div className="sticky top-24 h-[calc(100vh-10rem)] w-[42%] min-w-[400px] max-w-[600px] flex-shrink-0">
-                      <SidePanel
-                        founder={selected}
-                        isSaved={savedJobIds.has(selected.id)}
-                        anonFreePreview={freePreviewFor(selected.id)}
-                        onClose={() => setSelectedId(null)}
-                        onSave={saveJob}
-                        onOutreach={() => openOutreach(selected)}
-                        onSaveState={saveOppsState}
-                      />
+                  {/* The panel opens by widening, which slides the list over */}
+                  {isWide && (
+                    <div
+                      className={`flex-shrink-0 overflow-hidden transition-[width,margin,opacity] duration-300 ease-out motion-reduce:transition-none ${showPanel ? "ml-4 w-[clamp(420px,38vw,820px)] opacity-100" : "ml-0 w-0 opacity-0"}`}
+                      inert={!showPanel}
+                    >
+                      {panelFounder && (
+                        <div className="h-full w-[clamp(420px,38vw,820px)]">
+                          <SidePanel
+                            founder={panelFounder}
+                            isSaved={savedJobIds.has(panelFounder.id)}
+                            anonFreePreview={freePreviewFor(panelFounder.id)}
+                            onClose={() => setSelectedId(null)}
+                            onSave={saveJob}
+                            onOutreach={() => openOutreach(panelFounder)}
+                            onSaveState={saveOppsState}
+                          />
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -836,10 +869,10 @@ export default function EntryPage() {
 
               {/* Pagination */}
               {totalPages > 1 && (
-                <nav className="sticky bottom-0 bg-[#0a0b14]/95 backdrop-blur-sm py-3 mt-6 -mx-3 px-3 sm:-mx-6 sm:px-6 flex items-center justify-center gap-1 z-10"
-                  style={{ borderTop: '1px solid rgba(255,255,255,.06)' }}>
+                <nav className={isList ? "flex flex-shrink-0 items-center justify-center gap-1 pt-2" : "sticky bottom-0 bg-[#0a0b14]/95 backdrop-blur-sm py-3 mt-6 -mx-3 px-3 sm:-mx-6 sm:px-6 flex items-center justify-center gap-1 z-10"}
+                  style={isList ? undefined : { borderTop: '1px solid rgba(255,255,255,.06)' }}>
                   <button
-                    onClick={() => { setCurrentPage(Math.max(1, currentPage - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                    onClick={() => { setCurrentPage(Math.max(1, currentPage - 1)); scrollListTop(); }}
                     disabled={currentPage === 1}
                     className={`rounded-lg px-2.5 py-1.5 text-sm transition-colors ${currentPage === 1
                       ? 'opacity-50 cursor-not-allowed text-[#ccceda]'
@@ -863,7 +896,7 @@ export default function EntryPage() {
                     return (
                       <button
                         key={pageNum}
-                        onClick={() => { setCurrentPage(pageNum); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                        onClick={() => { setCurrentPage(pageNum); scrollListTop(); }}
                         className={`rounded-lg px-2.5 py-1.5 text-sm transition-colors ${currentPage === pageNum
                           ? 'bg-[var(--amber)] text-black'
                           : 'text-[#ccceda] hover:text-white hover:bg-white/5'
@@ -874,7 +907,7 @@ export default function EntryPage() {
                     );
                   })}
                   <button
-                    onClick={() => { setCurrentPage(Math.min(totalPages, currentPage + 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                    onClick={() => { setCurrentPage(Math.min(totalPages, currentPage + 1)); scrollListTop(); }}
                     disabled={currentPage === totalPages}
                     className={`rounded-lg px-2.5 py-1.5 text-sm transition-colors ${currentPage === totalPages
                       ? 'opacity-50 cursor-not-allowed text-[#ccceda]'

@@ -22,21 +22,22 @@ interface SidePanelProps {
   onSaveState?: () => void;
 }
 
-const CTA = "w-full rounded-xl px-4 py-3 text-sm font-semibold transition-all flex items-center justify-center gap-2";
+const CTA = "flex-1 min-w-[180px] rounded-xl px-4 py-3 text-sm font-semibold transition-all flex items-center justify-center gap-2";
 const CTA_STYLE = { background: "linear-gradient(90deg, var(--wisteria), var(--lavender-web))", color: "#0f1018" };
+
+// Contact tiles stretch to share the panel's spare height, so type and icons scale with it (cqh).
+const TILE = "glass-card flex h-full min-h-[96px] w-full flex-col items-center justify-center gap-2 p-4 text-center transition-all";
+const ICON_BOX = "flex flex-shrink-0 items-center justify-center rounded-xl w-[clamp(40px,6cqh,64px)] h-[clamp(40px,6cqh,64px)] [&>svg]:w-1/2 [&>svg]:h-1/2 [&>img]:w-1/2 [&>img]:h-1/2";
 
 function ContactLink({ href, icon, label, detail }: { href: string; icon: React.ReactNode; label: string; detail: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="glass-card p-4 transition-all group block" style={{ borderLeft: "2px solid var(--wisteria)", backdropFilter: "none" }}>
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 text-[var(--lavender-web)]" style={{ background: "linear-gradient(135deg, rgba(180,151,214,0.15), rgba(180,151,214,0.05))", border: "1px solid rgba(180,151,214,0.3)" }}>
-          {icon}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold text-white">{label}</div>
-          <div className="text-xs text-neutral-400 truncate">{detail}</div>
-        </div>
-        <span aria-hidden="true" className="text-neutral-500 group-hover:text-[var(--lavender-web)]">›</span>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`${TILE} group hover:bg-white/[.07]`} style={{ borderTop: "2px solid var(--wisteria)", backdropFilter: "none" }}>
+      <div className={`${ICON_BOX} text-[var(--lavender-web)]`} style={{ background: "linear-gradient(135deg, rgba(180,151,214,0.15), rgba(180,151,214,0.05))", border: "1px solid rgba(180,151,214,0.3)" }}>
+        {icon}
+      </div>
+      <div className="w-full min-w-0">
+        <div className="font-semibold text-white text-[clamp(14px,1.8cqh,18px)]">{label}</div>
+        <div className="truncate text-neutral-400 text-[clamp(12px,1.5cqh,15px)]" title={detail}>{detail}</div>
       </div>
     </a>
   );
@@ -44,11 +45,11 @@ function ContactLink({ href, icon, label, detail }: { href: string; icon: React.
 
 function LockedLink({ label, hint }: { label: string; hint: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 p-4 text-left w-full cursor-pointer hover:bg-[var(--wisteria)]/20">
-      <LockIcon className="w-5 h-5 text-[var(--wisteria)]" />
+    <div className="flex h-full min-h-[96px] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 p-4 text-center hover:bg-[var(--wisteria)]/20">
+      <LockIcon className="w-[clamp(20px,3cqh,32px)] h-[clamp(20px,3cqh,32px)] text-[var(--wisteria)]" />
       <div>
-        <div className="text-sm font-semibold text-[var(--wisteria)]">{label}</div>
-        <div className="text-xs text-neutral-400">{hint}</div>
+        <div className="font-semibold text-[var(--wisteria)] text-[clamp(14px,1.8cqh,18px)]">{label}</div>
+        <div className="text-neutral-400 text-[clamp(12px,1.5cqh,15px)]">{hint}</div>
       </div>
     </div>
   );
@@ -76,23 +77,50 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
   const hasApply = !!apply_url && isValidApplyUrl(apply_url);
   const hasCareers = !!rolesUrl && isValidActionableUrl(rolesUrl);
   const websiteDomain = companyUrl && isValidActionableUrl(companyUrl) ? domainOf(companyUrl) : null;
-  const hasAnyContact = hasLinkedIn || !!email || hasApply || hasCareers || !!websiteDomain;
 
   const locked = (label: string) =>
     isSignedIn ? (
-      <button type="button" className="w-full" onClick={() => setShowUpgrade(true)}>
+      <button type="button" className="h-full w-full" onClick={() => setShowUpgrade(true)}>
         <LockedLink label={label} hint="Upgrade to view" />
       </button>
     ) : (
       <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
-        <button type="button" className="w-full">
+        <button type="button" className="h-full w-full">
           <LockedLink label={label} hint="Sign up free to view" />
         </button>
       </SignInButton>
     );
 
+  const contacts: React.ReactNode[] = [];
+  if (hasLinkedIn) contacts.push(
+    <div key="linkedin" className="min-w-0">
+      <ContactInfoGate feature="LinkedIn Profiles" bypassGate={anonFreePreview && !isLockedContact(linkedinUrl)} fallback={locked("LinkedIn Profile")}>
+        <ContactLink href={linkedinUrl!} icon={<LinkedInIcon />} label="LinkedIn Profile" detail="Connect professionally" />
+      </ContactInfoGate>
+    </div>
+  );
+  if (email) contacts.push(
+    <div key="email" className="min-w-0">
+      <ContactInfoGate feature="Email Addresses" bypassGate={anonFreePreview && !isLockedContact(null, email)} fallback={locked("Email Address")}>
+        <ContactLink href={email} icon={<MailIcon />} label="Email Address" detail={email.replace("mailto:", "")} />
+      </ContactInfoGate>
+    </div>
+  );
+  if (hasApply) contacts.push(<div key="apply" className="min-w-0"><ContactLink href={externalHref(apply_url!)} icon={<ApplyIcon />} label="Apply Now" detail={domainOf(apply_url) ?? "Direct application"} /></div>);
+  if (hasCareers) contacts.push(<div key="careers" className="min-w-0"><ContactLink href={externalHref(rolesUrl!)} icon={<CareersIcon />} label="Careers Page" detail={domainOf(rolesUrl) ?? ""} /></div>);
+  if (websiteDomain) contacts.push(
+    <div key="website" className="min-w-0">
+      <ContactLink
+        href={externalHref(companyUrl!)}
+        icon={<img src={`https://icons.duckduckgo.com/ip3/${websiteDomain}.ico`} alt="" className="rounded-sm" onError={(e) => { e.currentTarget.src = "/globe.svg"; }} />}
+        label="Company Website"
+        detail={websiteDomain}
+      />
+    </div>
+  );
+
   return (
-    <aside className="flex flex-col h-full min-h-0 rounded-xl overflow-hidden" style={{ background: "rgba(14,15,24,.92)", border: "1px solid rgba(180,151,214,.15)" }} aria-label={`${companyName} details`}>
+    <aside className="flex flex-col h-full min-h-0 rounded-xl overflow-hidden [container-type:size]" style={{ background: "rgba(14,15,24,.92)", border: "1px solid rgba(180,151,214,.15)" }} aria-label={`${companyName} details`}>
       <div className="h-[2px] w-full flex-shrink-0" style={{ background: "linear-gradient(90deg, var(--wisteria), var(--lavender-web), var(--wisteria))" }} />
 
       <div className="flex items-center gap-4 p-5 border-b border-white/6 flex-shrink-0">
@@ -126,25 +154,49 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
-        <div>
+      <div className="flex min-h-0 flex-1 flex-col gap-[clamp(16px,2.4cqh,32px)] overflow-y-auto overscroll-contain p-[clamp(20px,2.4cqh,32px)]">
+        <div className="flex-shrink-0">
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="text-sm font-medium" style={{ color: "var(--lavender-web)" }}>{role ?? "Founder"}</span>
+            <span className="font-medium text-[clamp(14px,1.8cqh,18px)]" style={{ color: "var(--lavender-web)" }}>{role ?? "Founder"}</span>
             {published !== "N/A" && (
               <>
                 <span className="text-neutral-600">·</span>
-                <span className={`text-xs ${isStale ? "text-amber-500" : "text-neutral-500"}`}>{published}</span>
+                <span className={`text-[clamp(12px,1.5cqh,15px)] ${isStale ? "text-amber-500" : "text-neutral-500"}`}>{published}</span>
               </>
             )}
             {isStale && (
-              <span className="rounded-full px-1.5 py-0.5 text-[9px] font-medium whitespace-nowrap" style={{ background: "rgba(234,179,8,.15)", color: "#eab308", border: "1px solid rgba(234,179,8,.3)" }} title="This listing is over 30 days old and may no longer be open, but the contact is still worth reaching out to.">
+              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap" style={{ background: "rgba(234,179,8,.15)", color: "#eab308", border: "1px solid rgba(234,179,8,.3)" }} title="This listing is over 30 days old and may no longer be open, but the contact is still worth reaching out to.">
                 May be outdated
               </span>
             )}
           </div>
-          {companyInfo && <p className="text-sm text-neutral-400 leading-relaxed">{companyInfo}</p>}
+          {companyInfo && <p className="text-neutral-300 leading-relaxed text-[clamp(14px,1.9cqh,20px)]">{companyInfo}</p>}
         </div>
 
+        {contacts.length > 0 && (
+          <section className="flex min-h-fit flex-[3_1_0] flex-col">
+            <h3 className="mb-3 flex-shrink-0 font-semibold text-white text-[clamp(15px,1.9cqh,19px)]">Contact</h3>
+            {/* Tiles share the height; an odd one out takes the full width */}
+            <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2">
+              {contacts}
+            </div>
+          </section>
+        )}
+
+        {lookingForTags.length > 0 && (
+          <section className="flex min-h-fit flex-[1_1_0] flex-col">
+            <h3 className="mb-3 flex-shrink-0 font-semibold text-white text-[clamp(15px,1.9cqh,19px)]">Looking For</h3>
+            <div className="flex flex-1 flex-wrap content-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[.02] p-4">
+              {lookingForTags.map((tag, i) => (
+                <span key={i} className="rounded-full px-3.5 py-1.5 font-medium text-[clamp(13px,1.8cqh,18px)]" style={{ background: "rgba(180,151,214,0.1)", border: "1px solid rgba(180,151,214,0.2)", color: "var(--lavender-web)" }}>{tag}</span>
+              ))}
+              {restCount > 0 && <span className="rounded-full px-3.5 py-1.5 text-neutral-500 bg-white/5 text-[clamp(13px,1.8cqh,18px)]">+{restCount} more</span>}
+            </div>
+          </section>
+        )}
+      </div>
+
+      <div className="flex flex-shrink-0 flex-wrap gap-2.5 border-t border-white/6 p-4">
         {!isSignedIn ? (
           <SignInButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
             <button type="button" className={CTA} style={CTA_STYLE}><ChatIcon className="w-4 h-4" />Sign up free to generate outreach</button>
@@ -165,46 +217,6 @@ export default function SidePanel({ founder, isSaved, anonFreePreview, onClose, 
               {isSaved ? "Saved" : "Save Contact"}
             </button>
           </>
-        )}
-
-        {hasAnyContact && (
-          <section>
-            <h3 className="text-base font-semibold text-white mb-3">Contact</h3>
-            <div className="grid gap-2.5">
-              {hasLinkedIn && (
-                <ContactInfoGate feature="LinkedIn Profiles" bypassGate={anonFreePreview && !isLockedContact(linkedinUrl)} fallback={locked("LinkedIn Profile")}>
-                  <ContactLink href={linkedinUrl!} icon={<LinkedInIcon className="h-5 w-5" />} label="LinkedIn Profile" detail="Connect professionally" />
-                </ContactInfoGate>
-              )}
-              {email && (
-                <ContactInfoGate feature="Email Addresses" bypassGate={anonFreePreview && !isLockedContact(null, email)} fallback={locked("Email Address")}>
-                  <ContactLink href={email} icon={<MailIcon className="h-5 w-5" />} label="Email Address" detail={email.replace("mailto:", "")} />
-                </ContactInfoGate>
-              )}
-              {hasApply && <ContactLink href={externalHref(apply_url!)} icon={<ApplyIcon className="h-5 w-5" />} label="Apply Now" detail={domainOf(apply_url) ?? "Direct application"} />}
-              {hasCareers && <ContactLink href={externalHref(rolesUrl!)} icon={<CareersIcon className="h-5 w-5" />} label="Careers Page" detail={domainOf(rolesUrl) ?? ""} />}
-              {websiteDomain && (
-                <ContactLink
-                  href={externalHref(companyUrl!)}
-                  icon={<img src={`https://icons.duckduckgo.com/ip3/${websiteDomain}.ico`} alt="" className="h-5 w-5 rounded-sm" onError={(e) => { e.currentTarget.src = "/globe.svg"; }} />}
-                  label="Company Website"
-                  detail={websiteDomain}
-                />
-              )}
-            </div>
-          </section>
-        )}
-
-        {lookingForTags.length > 0 && (
-          <section>
-            <h3 className="text-base font-semibold text-white mb-3">Looking For</h3>
-            <div className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-white/[.02] p-4">
-              {lookingForTags.map((tag, i) => (
-                <span key={i} className="rounded-full px-3 py-1 text-sm font-medium" style={{ background: "rgba(180,151,214,0.1)", border: "1px solid rgba(180,151,214,0.2)", color: "var(--lavender-web)" }}>{tag}</span>
-              ))}
-              {restCount > 0 && <span className="rounded-full px-3 py-1 text-sm text-neutral-500 bg-white/5">+{restCount} more</span>}
-            </div>
-          </section>
         )}
       </div>
 
