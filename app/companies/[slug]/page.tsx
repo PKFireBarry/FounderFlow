@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { company } = result;
   const description = buildCompanyDescription(company);
   return {
-    title: `${company.displayName} — Open roles & hiring history | FounderFlow`,
+    title: `${company.displayName} jobs and hiring history | FounderFlow`,
     description,
     alternates: { canonical: `https://www.founderflow.space/companies/${slug}` },
     ...socialMetadata({

@@ -31,7 +31,7 @@ export function socialMetadata({
       title,
       description,
       url: `${BASE_URL}${path}`,
-      siteName: 'Founder Flow',
+      siteName: 'FounderFlow',
       type,
       images: [OG_IMAGE],
     } as Metadata['openGraph'],

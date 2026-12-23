@@ -127,6 +127,8 @@ function buildIndex(entries: EntryRecord[]): Map<string, EntryRecord[]> {
 // Scraped blurbs sometimes run sentences together ("solutions.(Remote)"); add the
 // missing space after sentence punctuation and collapse stray whitespace.
 function cleanBlurb(raw: string): string {
+  // "n/a (NYC)" is a missing description with a location, not a description.
+  if (/^\s*n\/a\b\s*(\([^)]*\))?\s*\.?\s*$/i.test(raw)) return '';
   return raw
     .replace(/([a-z0-9)][.!?])(?=[A-Z(])/g, '$1 ')
     .replace(/\s+/g, ' ')
@@ -243,6 +245,13 @@ export function roleToSlug(role: string): string {
 
 const MIN_COMPANIES_PER_ROLE_HUB = 5;
 
+// Words the keyword splitter picks up that are not roles; no hub page for these.
+const NOT_A_ROLE = new Set([
+  'many', 'most', 'months', 'off', 'free', 'paid', 'multiple', 'private', 'public', 'east', 'north', 'coast',
+  'america', 'europe', 'apac', 'emea', 'dach', 'london', 'nyc', 'global', 'regional', 'future', 'space', 'core',
+  'test', 'gen', 'group', 'company', 'speaking', 'compensation', 'launch', 'startups', 'scale', 'motion', 'wildcard',
+]);
+
 export interface RoleHub {
   role: string;
   slug: string;
@@ -267,7 +276,7 @@ export async function listRoleHubs(): Promise<RoleHub[]> {
   }
 
   return Array.from(byRole.entries())
-    .filter(([, companies]) => companies.length >= MIN_COMPANIES_PER_ROLE_HUB)
+    .filter(([role, companies]) => companies.length >= MIN_COMPANIES_PER_ROLE_HUB && !NOT_A_ROLE.has(role.toLowerCase()))
     .map(([role, companies]) => ({ role, slug: roleToSlug(role), companies }))
     .sort((a, b) => b.companies.length - a.companies.length);
 }

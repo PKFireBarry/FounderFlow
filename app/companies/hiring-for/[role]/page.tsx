@@ -19,13 +19,23 @@ export async function generateMetadata({ params }: { params: Promise<{ role: str
   const { role } = await params;
   const hub = await getRoleHubBySlug(role);
   if (!hub) return { title: 'Role not found | FounderFlow' };
+  const today = todayDay();
+  // Count this role's own listings, the same way the page body does.
+  const recent = (await listCompanyCards()).filter((c) => {
+    const i = c.keywords.indexOf(hub.role);
+    return i >= 0 && isRecent(c.keywordDays[i], today);
+  }).length;
+  const title = `${hub.role} jobs at early-stage startups | FounderFlow`;
+  const description = recent > 0
+    ? `${hub.role} jobs at startups: ${hub.companies.length} companies have listed this role, ${recent} of them in the last ${HIRING_NOW_DAYS} days. Message the founder directly.`
+    : `${hub.companies.length} startups have listed ${hub.role} jobs. See who hired for this role and message the founder directly.`;
   return {
-    title: `${hub.role} roles at early-stage startups | FounderFlow`,
-    description: `${hub.companies.length} early-stage startups currently looking to fill ${hub.role} roles, with direct founder contact info.`,
+    title,
+    description,
     alternates: { canonical: `https://www.founderflow.space/companies/hiring-for/${hub.slug}` },
     ...socialMetadata({
-      title: `${hub.role} roles at early-stage startups | FounderFlow`,
-      description: `${hub.companies.length} early-stage startups hiring for ${hub.role} roles.`,
+      title,
+      description,
       path: `/companies/hiring-for/${hub.slug}`,
     }),
   };
@@ -72,7 +82,7 @@ export default async function RoleHubPage({ params }: { params: Promise<{ role: 
           </svg>
           Browse by Role
         </Link>
-        <h1 className="text-2xl sm:text-3xl">{hub.role} roles</h1>
+        <h1 className="text-2xl sm:text-3xl">{hub.role} jobs at startups</h1>
         <p className="mb-6 mt-1.5 text-sm text-neutral-400">
           {companies.length.toLocaleString('en-US')} early-stage {companies.length === 1 ? 'startup has' : 'startups have'} listed {hub.role} roles
           {' · '}
