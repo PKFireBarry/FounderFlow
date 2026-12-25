@@ -442,8 +442,12 @@ export default function OutreachBoard() {
     );
   };
 
-  const handleDeleteRecord = async (recordId: string) => {
-    if (!window.confirm('Are you sure you want to delete this outreach record? This action cannot be undone.')) {
+  const handleDeleteRecord = async (record: any) => {
+    // A card stands for every message to that founder, so they all go. Deleting
+    // only the newest would bring the card back with the one before it.
+    const ids: string[] = record.outreachHistory?.map((r: any) => r.id) ?? [record.id];
+    const what = ids.length > 1 ? `all ${ids.length} messages to ${record.name || record.company}` : 'this outreach record';
+    if (!window.confirm(`Are you sure you want to delete ${what}? This action cannot be undone.`)) {
       return;
     }
 
@@ -451,11 +455,10 @@ export default function OutreachBoard() {
       setUpdating(true);
 
       // Delete from Firebase
-      const docRef = doc(clientDb, "outreach_records", recordId);
-      await deleteDoc(docRef);
+      await Promise.all(ids.map(id => deleteDoc(doc(clientDb, "outreach_records", id))));
 
       // Update local state
-      setRecords(prev => prev.filter(record => record.id !== recordId));
+      setRecords(prev => prev.filter(r => r.id !== record.id));
 
       success('Outreach record deleted successfully');
       window.dispatchEvent(new Event('outreach:changed'));
@@ -488,7 +491,7 @@ export default function OutreachBoard() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleDeleteRecord(record.id);
+                            handleDeleteRecord(record);
                           }}
                           className={`absolute top-2 right-2 ${stacked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'} transition-opacity duration-200 w-6 h-6 rounded-full bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center z-10`}
                           title="Delete outreach"
