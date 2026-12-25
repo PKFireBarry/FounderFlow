@@ -29,9 +29,12 @@ export function formatResetIn(resetsAt: number | null): string {
   if (!resetsAt) return 'soon';
   const ms = resetsAt - Date.now();
   if (ms <= 0) return 'now';
-  const hours = Math.floor(ms / 3600000);
-  const minutes = Math.ceil((ms % 3600000) / 60000);
+  // Round up to whole minutes first, so this never reads "23 h 60 min".
+  const totalMinutes = Math.ceil(ms / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
   if (hours <= 0) return `in ${minutes} min`;
+  if (minutes === 0) return `in ${hours} h`;
   return `in ${hours} h ${minutes} min`;
 }
 

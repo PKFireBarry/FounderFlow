@@ -20,6 +20,7 @@ import PaywallModal from '../components/PaywallModal';
 import FounderDetailModal from '../components/FounderDetailModal';
 import { isValidActionableUrl } from '../../lib/url-validation';
 import { isLockedContact } from '../../lib/contact-sentinels';
+import { openOutreachChannel } from '../../lib/followups';
 
 interface SavedJob {
   id: string;
@@ -157,7 +158,7 @@ export default function Dashboard() {
   const [showPaywall, setShowPaywall] = useState(false);
   const { ToastContainer } = useToast();
   const [, setUserProfile] = useState<UserProfile | null>(null);
-  const { isPaid } = useSubscription();
+  const { isPaid, loading: planLoading } = useSubscription();
 
   // Memoize the profile update callback to prevent unnecessary re-renders
   const handleProfileUpdate = useCallback((profile: UserProfile) => {
@@ -170,6 +171,7 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
+    if (!isLoaded) return;
     if (!isSignedIn || !user?.id) {
       setLoading(false);
       return;
@@ -207,7 +209,7 @@ export default function Dashboard() {
     };
 
     loadSavedJobs();
-  }, [isSignedIn, user?.id]);
+  }, [isLoaded, isSignedIn, user?.id]);
 
   // Onboarding: switch to context tab via URL param or custom event
   useEffect(() => {
@@ -310,6 +312,8 @@ export default function Dashboard() {
     };
 
     loadOutreachRecords();
+    // Answering a reminder or saving a message changes a contact's stage: show it straight away.
+    return openOutreachChannel(loadOutreachRecords).close;
   }, [isSignedIn, user?.id]);
 
   // Get the latest outreach info for a specific contact
@@ -477,12 +481,13 @@ export default function Dashboard() {
                 data-tour={tab.key === 'context' ? 'tour-resume-upload' : undefined}
                 className={`tab-btn focus-ring inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 sm:px-4 py-2 font-medium ${selected ? 'bg-[var(--lavender-web)] text-[#0f1018]' : 'text-neutral-300'}`}
                 onClick={() => {
-                  if (locked) setShowPaywall(true);
-                  else setActiveTab(tab.key);
+                  if (locked) {
+                    if (!planLoading) setShowPaywall(true);
+                  } else setActiveTab(tab.key);
                 }}
               >
                 {tab.label}
-                {locked && <LockIcon className="h-3 w-3 text-yellow-400" />}
+                {locked && !planLoading && <LockIcon className="h-3 w-3 text-yellow-400" />}
               </button>
             );
           })}

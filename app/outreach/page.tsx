@@ -442,8 +442,12 @@ export default function OutreachBoard() {
     );
   };
 
-  const handleDeleteRecord = async (recordId: string) => {
-    if (!window.confirm('Are you sure you want to delete this outreach record? This action cannot be undone.')) {
+  const handleDeleteRecord = async (record: any) => {
+    // A card stands for every message to that founder, so they all go. Deleting
+    // only the newest would bring the card back with the one before it.
+    const ids: string[] = record.outreachHistory?.map((r: any) => r.id) ?? [record.id];
+    const what = ids.length > 1 ? `all ${ids.length} messages to ${record.name || record.company}` : 'this outreach record';
+    if (!window.confirm(`Are you sure you want to delete ${what}? This action cannot be undone.`)) {
       return;
     }
 
@@ -451,11 +455,10 @@ export default function OutreachBoard() {
       setUpdating(true);
 
       // Delete from Firebase
-      const docRef = doc(clientDb, "outreach_records", recordId);
-      await deleteDoc(docRef);
+      await Promise.all(ids.map(id => deleteDoc(doc(clientDb, "outreach_records", id))));
 
       // Update local state
-      setRecords(prev => prev.filter(record => record.id !== recordId));
+      setRecords(prev => prev.filter(r => r.id !== record.id));
 
       success('Outreach record deleted successfully');
       window.dispatchEvent(new Event('outreach:changed'));
@@ -488,7 +491,7 @@ export default function OutreachBoard() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleDeleteRecord(record.id);
+                            handleDeleteRecord(record);
                           }}
                           className={`absolute top-2 right-2 ${stacked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'} transition-opacity duration-200 w-6 h-6 rounded-full bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center z-10`}
                           title="Delete outreach"
@@ -676,7 +679,7 @@ export default function OutreachBoard() {
                       <svg className="mx-auto w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
                       </svg>
-                      <p className="text-sm">Drop cards here</p>
+                      <p className="text-sm">{loading ? 'Loading…' : 'Drop cards here'}</p>
                     </div>
                   )}
                 </div>
@@ -704,7 +707,10 @@ export default function OutreachBoard() {
     );
   }
 
-  if (!subscriptionLoading && !isPaid) {
+  // Still finding out their plan: don't show a free account an empty board first.
+  if (subscriptionLoading && !isPaid) return <PageLoading />;
+
+  if (!isPaid) {
     return (
       <div className="min-h-screen">
         <Navigation />

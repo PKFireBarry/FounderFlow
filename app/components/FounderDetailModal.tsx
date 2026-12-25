@@ -47,9 +47,12 @@ function formatResetIn(resetsAt: number | null): string {
   if (!resetsAt) return 'soon';
   const ms = resetsAt - Date.now();
   if (ms <= 0) return 'now';
-  const hours = Math.floor(ms / 3600000);
-  const minutes = Math.ceil((ms % 3600000) / 60000);
+  // Round up to whole minutes first, so this never reads "23 h 60 min".
+  const totalMinutes = Math.ceil(ms / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
   if (hours <= 0) return `in ${minutes} min`;
+  if (minutes === 0) return `in ${hours} h`;
   return `in ${hours} h ${minutes} min`;
 }
 
@@ -119,6 +122,8 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
 
   const { isSignedIn } = useUser();
   const { isPaid } = useSubscription();
+  // A signed-out visitor's preview: the server sent a masked email, never the real one.
+  const hasTeaser = !isSignedIn && !!founderData?.contactPreview;
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const avatarInfo = getAvatarInfo(founderData.name, founderData.company, founderData.companyUrl, founderData.rolesUrl);
   const emailInfo = getEmailInfo(founderData.emailHref);
@@ -318,7 +323,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                     <ContactInfoGate
                       feature="LinkedIn Profiles"
                       description="Upgrade to access LinkedIn profiles and generate personalized outreach messages."
-                      bypassGate={anonFreePreview && !isLockedContact(founderData.linkedinUrl)}
+                      bypassGate={hasTeaser || (anonFreePreview && !isLockedContact(founderData.linkedinUrl))}
                       fallback={!isSignedIn ? (
                         <SignUpButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
                           <div className="flex items-center gap-3 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-2.5 cursor-pointer hover:bg-[var(--wisteria)]/20 transition-colors">
@@ -340,7 +345,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-medium">LinkedIn Profile</div>
                               <div className="text-[10px]" style={{ color: 'rgba(180,151,214,0.85)' }}>
-                                {!founderData.contactPreview ? 'Loading preview…' : founderData.contactPreview.hasLinkedIn ? 'Profile on file · Sign up free to open it' : 'No profile on file'}
+                                {founderData.contactPreview?.hasLinkedIn ? 'Profile on file · Sign up free to open it' : 'No profile on file'}
                               </div>
                             </div>
                           </div>
@@ -382,7 +387,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                     <ContactInfoGate
                       feature="Email Addresses"
                       description="Upgrade to access email addresses and generate personalized outreach messages."
-                      bypassGate={anonFreePreview && !isLockedContact(null, founderData.emailHref)}
+                      bypassGate={hasTeaser || (anonFreePreview && !isLockedContact(null, founderData.emailHref))}
                       fallback={!isSignedIn ? (
                         <SignUpButton mode="modal" forceRedirectUrl="/opportunities?welcome=1">
                           <div className="flex items-center gap-3 rounded-lg border border-[var(--wisteria)]/30 bg-[var(--wisteria)]/10 px-3 py-2.5 cursor-pointer hover:bg-[var(--wisteria)]/20 transition-colors">
@@ -404,7 +409,7 @@ export default function FounderDetailModal({ founderData, onClose, onSave, isSav
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-medium">Email Address</div>
                               <div className="text-[10px] truncate" style={{ color: 'rgba(180,151,214,0.85)' }}>
-                                {!founderData.contactPreview ? 'Loading preview…' : founderData.contactPreview.email ? `${founderData.contactPreview.email} · Sign up free for the full address` : 'Sign up free to view email'}
+                                {founderData.contactPreview?.email ? `${founderData.contactPreview.email} · Sign up free for the full address` : 'Sign up free to view email'}
                               </div>
                             </div>
                           </div>

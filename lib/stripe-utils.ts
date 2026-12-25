@@ -90,3 +90,25 @@ export function calculateSubscriptionPeriods(subscription: Stripe.Subscription) 
   
   return { start: periodStart, end: periodEnd };
 }
+
+/**
+ * What user_subscriptions holds for a Stripe subscription. Save it with
+ * { merge: true }, so the account's other fields (like whether it has seen the
+ * tour) are kept. Once a plan has ended, so has its access.
+ */
+export function subscriptionRecord(subscription: Stripe.Subscription) {
+  const { start: currentPeriodStart, end } = calculateSubscriptionPeriods(subscription);
+  const currentPeriodEnd = subscription.ended_at ? new Date(subscription.ended_at * 1000) : end;
+  const price = subscription.items.data[0].price;
+  return {
+    stripeCustomerId: subscription.customer,
+    stripeSubscriptionId: subscription.id,
+    status: subscription.status,
+    priceId: price.id,
+    plan: price.recurring?.interval || 'monthly',
+    currentPeriodStart,
+    currentPeriodEnd,
+    expiresAt: currentPeriodEnd,
+    updatedAt: new Date(),
+  };
+}

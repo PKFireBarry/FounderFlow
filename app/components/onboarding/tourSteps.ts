@@ -18,7 +18,7 @@ export const TOUR_STEPS: TourStep[] = [
     route: null,
     selector: null,
     title: 'Welcome to Founder Flow',
-    body: "7 days of Pro, completely free. Take the 60-second tour and see exactly how founders land replies. Let's go.",
+    body: "Your Pro trial is on, completely free. Take the 60-second tour and see exactly how founders land replies. Let's go.",
     placement: 'center',
   },
 
@@ -144,7 +144,7 @@ export const TOUR_STEPS: TourStep[] = [
     route: null,
     selector: null,
     title: "You're Ready to Roll",
-    body: "That's the whole thing. Your 7-day Pro trial is live. Manage or upgrade anytime from Billing up top, then go land some replies.",
+    body: "That's the whole thing. Your Pro trial is live. Manage or upgrade anytime from Billing up top, then go land some replies.",
     placement: 'center',
   },
 ];

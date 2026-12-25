@@ -118,7 +118,7 @@ export default function NotificationSettings() {
           >
             <span
               className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
-                localSettings.enabled ? 'translate-x-6 bg-[#11121b]' : 'translate-x-1 bg-white'
+                localSettings.enabled ? 'translate-x-6 bg-[#11121b]' : 'translate-x-1 bg-[#f5f5f7]'
               }`}
             />
           </button>

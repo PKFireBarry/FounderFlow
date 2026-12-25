@@ -1,16 +1,15 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useUser, SignInButton } from '@clerk/nextjs';
 import Image from 'next/image';
 import Navigation from '../../components/Navigation';
 
-type TokenStatus = 'loading' | 'valid' | 'expired' | 'redeemed' | 'invalid' | 'error';
+type TokenStatus = 'loading' | 'valid' | 'expired' | 'redeemed' | 'active' | 'invalid' | 'error';
 
 export default function TrialPage() {
     const params = useParams();
-    const router = useRouter();
     const { isSignedIn, isLoaded } = useUser();
     const token = params.token as string;
 
@@ -29,12 +28,13 @@ export default function TrialPage() {
                 const data = await res.json();
 
                 if (res.ok && data.valid) {
-                    setTokenStatus('valid');
+                    // The claim may already have answered with something final.
+                    setTokenStatus((now) => (now === 'loading' ? 'valid' : now));
                     setDurationDays(data.durationDays || 30);
                 } else if (res.status === 410) {
                     setTokenStatus('expired');
                 } else if (res.status === 409) {
-                    setTokenStatus('redeemed');
+                    setTokenStatus((now) => (now === 'active' ? now : 'redeemed'));
                 } else {
                     setTokenStatus('invalid');
                 }
@@ -73,11 +73,14 @@ export default function TrialPage() {
 
             if (res.ok && data.success) {
                 setClaimed(true);
-                setTimeout(() => router.push('/dashboard'), 2000);
+                // A full page load, so the plan is read again: it was read before the
+                // claim, and the dashboard would show this person Pro locks.
+                setTimeout(() => window.location.assign('/dashboard'), 2000);
             } else {
                 setErrorMessage(data.error || 'Failed to activate trial');
                 // Map server errors to token status for proper UI display
                 if (res.status === 410) setTokenStatus('expired');
+                else if (data.code === 'already_active') setTokenStatus('active');
                 else if (res.status === 409) setTokenStatus('redeemed');
                 else if (res.status === 404) setTokenStatus('invalid');
             }
@@ -191,7 +194,11 @@ export default function TrialPage() {
                                     )}
                                 </button>
                             ) : (
-                                <SignInButton mode="modal" forceRedirectUrl={`/trial/${token}`}>
+                                <SignInButton
+                                    mode="modal"
+                                    forceRedirectUrl={`/trial/${token}`}
+                                    signUpForceRedirectUrl={`/trial/${token}`}
+                                >
                                     <button className="btn-primary rounded-xl px-8! py-4! text-base font-bold transition-all hover:scale-[1.02]">
                                         Sign Up & Start Your {durationDays}-Day Free Trial
                                     </button>
@@ -208,6 +215,19 @@ export default function TrialPage() {
                                 </div>
                             )}
                         </div>
+                    </div>
+                )}
+
+                {/* Already on Pro: the link stays unused */}
+                {tokenStatus === 'active' && !claimed && (
+                    <div className="flex flex-col items-center text-center animate-fade-in-up">
+                        <h1 className="text-2xl font-bold text-white mb-3">You already have Pro</h1>
+                        <p className="text-[#ccceda] mb-8 max-w-md">
+                            Your account already has Pro access, so this trial link wasn&apos;t used.
+                        </p>
+                        <a href="/dashboard" className="btn-primary rounded-lg px-6 py-3 text-sm font-semibold inline-block">
+                            Go to your dashboard
+                        </a>
                     </div>
                 )}
 

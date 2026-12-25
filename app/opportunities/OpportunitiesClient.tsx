@@ -147,8 +147,14 @@ export default function EntryPage() {
 
   useEffect(() => {
     const handler = () => setMobileFiltersOpen(true);
+    // The tour points at a card and its Save button, which the list doesn't have.
+    const showCards = () => setViewMode("grid");
     window.addEventListener('onboarding:open-filters', handler);
-    return () => window.removeEventListener('onboarding:open-filters', handler);
+    window.addEventListener('onboarding:show-cards', showCards);
+    return () => {
+      window.removeEventListener('onboarding:open-filters', handler);
+      window.removeEventListener('onboarding:show-cards', showCards);
+    };
   }, []);
 
   const toggleTag = useCallback((tag: string) => {
