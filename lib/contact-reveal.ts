@@ -86,11 +86,32 @@ export function canSeeContact(access: ContactAccess, entryIds: string | string[]
   return ids.some((id) => access.unlocked.has(id));
 }
 
+// The same email or LinkedIn profile written slightly differently still matches.
+function contactKey(value: string): string {
+  const email = cleanEmail(value);
+  if (email) return email.toLowerCase();
+  return (canonicalizeUrl(asHttpUrl(value)) ?? value).toLowerCase();
+}
+
+/** The email and LinkedIn values a free account has already been shown. */
+async function revealedValues(access: ContactAccess): Promise<Set<string>> {
+  const values = new Set<string>();
+  const snaps = await Promise.all([...access.unlocked].map((id) => getDoc(doc(db, 'entry', id))));
+  for (const snap of snaps) {
+    if (!snap.exists()) continue;
+    const { linkedinUrl, emailHref } = chooseLinks(snap.data());
+    for (const value of [linkedinUrl, emailHref]) if (value) values.add(contactKey(value));
+  }
+  return values;
+}
+
 /**
  * A contact saved while it was locked was stored with placeholders, and stays
- * that way after the account upgrades. Returns the saved documents with the
- * real values filled in for every contact the caller may see now. Nothing is
- * written back.
+ * that way after the account reveals it or upgrades. Returns the saved
+ * documents with the real values filled in for every contact the caller may
+ * see now. One founder often has several listings, so a free account that
+ * revealed one of them also gets that same email and LinkedIn on the others;
+ * a value it hasn't been shown stays locked. Nothing is written back.
  */
 export async function unlockSavedContacts<T extends { data: Record<string, unknown> }>(
   userId: string,
@@ -98,15 +119,20 @@ export async function unlockSavedContacts<T extends { data: Record<string, unkno
 ): Promise<T[]> {
   if (!saved.some((s) => hasLockedField(s.data))) return saved;
   const access = await getContactAccess(userId);
+  if (!access.paid && access.unlocked.size === 0) return saved;
+
+  let shown: Promise<Set<string>> | null = null;
   return Promise.all(
     saved.map(async (s) => {
       const { jobId } = s.data;
       // jobId was written by the browser, so check it before using it as a path.
       if (!hasLockedField(s.data) || typeof jobId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(jobId)) return s;
-      if (!canSeeContact(access, jobId)) return s;
       const snap = await getDoc(doc(db, 'entry', jobId));
       const entry = snap.exists() ? snap.data() : {};
-      return { ...s, data: fillLockedFields(s.data, entry, chooseLinks(entry)) };
+      const links = chooseLinks(entry);
+      if (canSeeContact(access, jobId)) return { ...s, data: fillLockedFields(s.data, entry, links) };
+      const values = await (shown ??= revealedValues(access));
+      return { ...s, data: fillLockedFields(s.data, entry, links, (v) => values.has(contactKey(v))) };
     })
   );
 }

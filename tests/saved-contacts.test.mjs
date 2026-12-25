@@ -28,3 +28,18 @@ test('contacts that are not locked are left alone', () => {
   assert.equal(hasLockedField({ email: EMAIL_SENTINEL }), true);
   assert.deepEqual(fill(entry, { linkedinurl: 'https://www.linkedin.com/in/other' }), entry);
 });
+
+test('only the values an account has been shown are filled in', () => {
+  const saved = { company: 'Acme', linkedinurl: LINKEDIN_SENTINEL, email: EMAIL_SENTINEL };
+  const only = (value) => fillLockedFields(saved, entry, chooseLinks(entry), (v) => v === value);
+  assert.deepEqual(only(entry.email), { ...saved, email: entry.email });
+  assert.deepEqual(only('nothing'), saved);
+  // A placeholder with nothing behind it isn't given away either.
+  assert.deepEqual(fillLockedFields(saved, {}, chooseLinks({}), () => true), saved);
+});
+
+test('a contact kept in other fields of the listing is still found', () => {
+  const from = { linkedinurl: 'n/a', email: 'n/a', company_url: 'https://www.linkedin.com/in/someone', url: 'someone@example.com' };
+  const filled = fill({ linkedinurl: LINKEDIN_SENTINEL, email: EMAIL_SENTINEL }, from);
+  assert.deepEqual(filled, { linkedinurl: 'https://www.linkedin.com/in/someone', email: 'someone@example.com' });
+});

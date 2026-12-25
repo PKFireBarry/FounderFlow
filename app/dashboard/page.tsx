@@ -17,7 +17,9 @@ import { externalHref, STALE_AFTER_DAYS, type Founder } from '../opportunities/c
 import NotificationSettings from '../components/NotificationSettings';
 import { useSubscription } from '../hooks/useSubscription';
 import PaywallModal from '../components/PaywallModal';
+import FounderDetailModal from '../components/FounderDetailModal';
 import { isValidActionableUrl } from '../../lib/url-validation';
+import { isLockedContact } from '../../lib/contact-sentinels';
 
 interface SavedJob {
   id: string;
@@ -151,6 +153,7 @@ export default function Dashboard() {
   const [selectedJobForOutreach, setSelectedJobForOutreach] = useState<SavedJob | null>(null);
   const [showOutreachModal, setShowOutreachModal] = useState(false);
   const [jobToDelete, setJobToDelete] = useState<SavedJob | null>(null);
+  const [detailsJob, setDetailsJob] = useState<SavedJob | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
   const { ToastContainer } = useToast();
   const [, setUserProfile] = useState<UserProfile | null>(null);
@@ -569,6 +572,13 @@ export default function Dashboard() {
                   }
                 };
 
+                // Outreach is Pro only, so on a free account a contact it can see
+                // opens its details, and a locked one still offers the upgrade.
+                const openCard = () => {
+                  if (!isPaid && !isLockedContact(founder.linkedinUrl, founder.emailHref)) setDetailsJob(job);
+                  else openOutreach();
+                };
+
                 return (
                   <EntryCard
                     key={job.id}
@@ -579,7 +589,7 @@ export default function Dashboard() {
                     // the contact, so show whatever isn't a placeholder.
                     anonFreePreview
                     onSave={() => {}}
-                    onCardClick={openOutreach}
+                    onCardClick={openCard}
                     onOutreach={openOutreach}
                     headerAction={
                       <button
@@ -732,6 +742,20 @@ export default function Dashboard() {
             setShowOutreachModal(false);
             setSelectedJobForOutreach(null);
           }}
+        />
+      )}
+
+      {/* Contact details, for free accounts */}
+      {detailsJob && (
+        <FounderDetailModal
+          founderData={toFounder(detailsJob)}
+          onClose={() => setDetailsJob(null)}
+          onSave={() => {
+            setJobToDelete(detailsJob);
+            setDetailsJob(null);
+          }}
+          isSaved
+          anonFreePreview
         />
       )}
 
