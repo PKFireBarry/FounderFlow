@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useUser, SignInButton } from '@clerk/nextjs';
 import Image from 'next/image';
 import Navigation from '../../components/Navigation';
@@ -10,7 +10,6 @@ type TokenStatus = 'loading' | 'valid' | 'expired' | 'redeemed' | 'active' | 'in
 
 export default function TrialPage() {
     const params = useParams();
-    const router = useRouter();
     const { isSignedIn, isLoaded } = useUser();
     const token = params.token as string;
 
@@ -74,7 +73,9 @@ export default function TrialPage() {
 
             if (res.ok && data.success) {
                 setClaimed(true);
-                setTimeout(() => router.push('/dashboard'), 2000);
+                // A full page load, so the plan is read again: it was read before the
+                // claim, and the dashboard would show this person Pro locks.
+                setTimeout(() => window.location.assign('/dashboard'), 2000);
             } else {
                 setErrorMessage(data.error || 'Failed to activate trial');
                 // Map server errors to token status for proper UI display
