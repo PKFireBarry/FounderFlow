@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { db, doc, getDoc, adminDb } from '@/lib/firebase/server';
+import { chooseLinks } from '@/lib/entry-links';
+import { fillLockedFields, hasLockedField } from '@/lib/contact-sentinels';
 import {
   checkAndConsumeAnonReveal,
   consumeUserReveal,
@@ -18,7 +20,8 @@ import {
 const ENTRY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 // A free account's saved copy of a contact (saved while it was still locked,
-// so it holds placeholders) gets the real details once they reveal it.
+// so it holds placeholders) gets the real details once they reveal it. Only the
+// placeholders are replaced; the rest of the copy is left as it was saved.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function unlockSavedCopies(userId: string, entryId: string, data: Record<string, any>) {
   try {
@@ -28,7 +31,12 @@ async function unlockSavedCopies(userId: string, entryId: string, data: Record<s
       .where('jobId', '==', entryId)
       .get();
     await Promise.all(
-      snap.docs.map((d) => d.ref.update({ email: data.email ?? null, linkedinurl: data.linkedinurl ?? null }))
+      snap.docs.filter((d) => hasLockedField(d.data())).map((d) => {
+        const saved = d.data();
+        const filled = fillLockedFields(saved, data, chooseLinks(data));
+        const changed = Object.keys(saved).filter((key) => filled[key] !== saved[key]);
+        return d.ref.update(Object.fromEntries(changed.map((key) => [key, filled[key] ?? null])));
+      })
     );
   } catch (error) {
     console.error('[reveal] could not update saved copy', { entryId, error });
@@ -72,6 +80,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
     const data = entryDoc.data();
+    // Some listings keep the LinkedIn link or email in another field, so answer
+    // with the same resolved values the cards look for.
+    const links = chooseLinks(data);
+    const email = links.emailHref?.replace(/^mailto:/i, '') ?? null;
 
     let quota: RevealQuota | null = null;
     if (userId) {
@@ -101,8 +113,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!userId) {
       return NextResponse.json({
         partial: true,
-        email: maskEmail(data.email),
-        hasLinkedIn: hasLinkedInProfile(data.linkedinurl),
+        email: maskEmail(email),
+        hasLinkedIn: hasLinkedInProfile(links.linkedinUrl),
       });
     }
 
@@ -110,8 +122,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       await unlockSavedCopies(userId, id, data);
     }
     return NextResponse.json({
-      email: data.email ?? null,
-      linkedinurl: data.linkedinurl ?? null,
+      email,
+      linkedinurl: links.linkedinUrl,
       url: data.url ?? null,
       ...(quota ? { quota } : {}),
     });
