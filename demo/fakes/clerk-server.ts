@@ -22,7 +22,10 @@ export function createRouteMatcher(patterns: string[]) {
 }
 
 class SendTo {
-  constructor(public url: URL) {}
+  url: URL;
+  constructor(url: URL) {
+    this.url = url;
+  }
 }
 
 type Auth = (() => Promise<{ userId: string | null }>) & { protect: () => Promise<void> };
