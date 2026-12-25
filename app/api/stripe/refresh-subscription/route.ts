@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { stripe } from '../../../../lib/stripe';
 import { db, doc, setDoc, getDoc } from '@/lib/firebase/server';
-import { calculateSubscriptionPeriods } from '../../../../lib/stripe-utils';
+import { subscriptionRecord } from '../../../../lib/stripe-utils';
 import { blockedOnPreview } from '@/lib/preview';
 
 export async function POST(_req: NextRequest) {
@@ -46,32 +46,15 @@ export async function POST(_req: NextRequest) {
 
     // Latest Stripe subscription data processed
 
-    // Calculate subscription periods
-    const { start: currentPeriodStart, end: currentPeriodEnd } = calculateSubscriptionPeriods(subscription);
-    
-    // Calculated period dates
-
-    const updatedData = {
-      stripeCustomerId: subscription.customer,
-      stripeSubscriptionId: subscription.id,
-      status: subscription.status,
-      priceId: subscription.items.data[0].price.id,
-      plan: subscription.items.data[0].price.recurring?.interval || 'monthly',
-      currentPeriodStart,
-      currentPeriodEnd,
-      expiresAt: currentPeriodEnd,
-      updatedAt: new Date(),
-    };
-
-    // Updating Firestore with fresh data
-    await setDoc(doc(db, 'user_subscriptions', userId), updatedData);
+    const updatedData = subscriptionRecord(subscription);
+    await setDoc(doc(db, 'user_subscriptions', userId), updatedData, { merge: true });
 
     return NextResponse.json({ 
       success: true, 
       subscription: {
-        status: subscription.status,
-        currentPeriodEnd,
-        plan: subscription.items.data[0].price.recurring?.interval || 'monthly'
+        status: updatedData.status,
+        currentPeriodEnd: updatedData.currentPeriodEnd,
+        plan: updatedData.plan
       }
     });
   } catch (error) {

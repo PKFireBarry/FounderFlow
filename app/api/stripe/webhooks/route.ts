@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { stripe } from '../../../../lib/stripe';
-import { db, doc, setDoc, deleteDoc } from '@/lib/firebase/server';
-import { calculateSubscriptionPeriods } from '../../../../lib/stripe-utils';
+import { db, doc, setDoc } from '@/lib/firebase/server';
+import { subscriptionRecord } from '../../../../lib/stripe-utils';
 import Stripe from 'stripe';
 import { blockedOnPreview } from '@/lib/preview';
 
@@ -70,26 +70,7 @@ export async function POST(req: NextRequest) {
             expand: ['latest_invoice', 'items.data.price']
           });
           
-          // Subscription details processed
-          
-          // Calculate subscription periods
-          const { start: currentPeriodStart, end: currentPeriodEnd } = calculateSubscriptionPeriods(subscription);
-
-          const docData = {
-            stripeCustomerId: session.customer,
-            stripeSubscriptionId: subscription.id,
-            status: subscription.status,
-            priceId: subscription.items.data[0].price.id,
-            plan: subscription.items.data[0].price.recurring?.interval || 'monthly',
-            currentPeriodStart,
-            currentPeriodEnd,
-            expiresAt: currentPeriodEnd,
-            updatedAt: new Date(),
-          };
-          
-          // Saving to Firestore
-          
-          await setDoc(doc(db, 'user_subscriptions', userId), docData);
+          await setDoc(doc(db, 'user_subscriptions', userId), subscriptionRecord(subscription), { merge: true });
           // Successfully saved subscription to Firestore
         } else {
           // No subscription in session
@@ -105,20 +86,7 @@ export async function POST(req: NextRequest) {
           const userId = customer.metadata?.clerk_user_id;
           
           if (userId) {
-            // Calculate subscription periods
-            const { start: currentPeriodStart, end: currentPeriodEnd } = calculateSubscriptionPeriods(subscription);
-
-            await setDoc(doc(db, 'user_subscriptions', userId), {
-              stripeCustomerId: subscription.customer,
-              stripeSubscriptionId: subscription.id,
-              status: subscription.status,
-              priceId: subscription.items.data[0].price.id,
-              plan: subscription.items.data[0].price.recurring?.interval || 'monthly',
-              currentPeriodStart,
-              currentPeriodEnd,
-              expiresAt: currentPeriodEnd,
-              updatedAt: new Date(),
-            });
+            await setDoc(doc(db, 'user_subscriptions', userId), subscriptionRecord(subscription), { merge: true });
           }
         }
         break;
@@ -132,7 +100,14 @@ export async function POST(req: NextRequest) {
           const userId = customer.metadata?.clerk_user_id;
           
           if (userId) {
-            await deleteDoc(doc(db, 'user_subscriptions', userId));
+            // Keep the record: an account without one is taken for a new
+            // sign-up and given another free trial.
+            const endedAt = subscription.ended_at ? new Date(subscription.ended_at * 1000) : new Date();
+            await setDoc(
+              doc(db, 'user_subscriptions', userId),
+              { status: 'canceled', expiresAt: endedAt, currentPeriodEnd: endedAt, updatedAt: new Date() },
+              { merge: true }
+            );
           }
         }
         break;
@@ -149,20 +124,7 @@ export async function POST(req: NextRequest) {
             const userId = customer.metadata?.clerk_user_id;
             
             if (userId) {
-              // Calculate subscription periods
-              const { start: currentPeriodStart, end: currentPeriodEnd } = calculateSubscriptionPeriods(subscription);
-
-              await setDoc(doc(db, 'user_subscriptions', userId), {
-                stripeCustomerId: subscription.customer,
-                stripeSubscriptionId: subscription.id,
-                status: subscription.status,
-                priceId: subscription.items.data[0].price.id,
-                plan: subscription.items.data[0].price.recurring?.interval || 'monthly',
-                currentPeriodStart,
-                currentPeriodEnd,
-                expiresAt: currentPeriodEnd,
-                updatedAt: new Date(),
-              });
+              await setDoc(doc(db, 'user_subscriptions', userId), subscriptionRecord(subscription), { merge: true });
             }
           }
         }
