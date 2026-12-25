@@ -13,7 +13,7 @@ export default function NewNotificationsModal() {
 
   return (
     <div className="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white text-neutral-900 dark:bg-[#11121b] dark:text-neutral-100 rounded-2xl shadow-2xl w-full max-w-md border border-white/10">
+      <div className="bg-[#11121b] text-neutral-100 rounded-2xl shadow-2xl w-full max-w-md border border-white/10">
         {/* Header */}
         <div className="px-6 py-4 border-b border-white/10">
           <div className="flex items-center gap-3">

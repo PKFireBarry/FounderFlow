@@ -20,6 +20,7 @@ import PaywallModal from '../components/PaywallModal';
 import FounderDetailModal from '../components/FounderDetailModal';
 import { isValidActionableUrl } from '../../lib/url-validation';
 import { isLockedContact } from '../../lib/contact-sentinels';
+import { openOutreachChannel } from '../../lib/followups';
 
 interface SavedJob {
   id: string;
@@ -311,6 +312,8 @@ export default function Dashboard() {
     };
 
     loadOutreachRecords();
+    // Answering a reminder or saving a message changes a contact's stage: show it straight away.
+    return openOutreachChannel(loadOutreachRecords).close;
   }, [isSignedIn, user?.id]);
 
   // Get the latest outreach info for a specific contact
