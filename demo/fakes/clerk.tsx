@@ -11,7 +11,7 @@ import { become } from '../session';
 import { SignInCard } from '../sign-in';
 import { getPersona } from '../store';
 
-type Dialog = { mode: 'sign-in' | 'sign-up'; to?: string } | null;
+type Dialog = { mode: 'sign-in' | 'sign-up'; to?: string; afterSignUp?: string } | null;
 
 const PersonaContext = createContext<Persona | null>(null);
 const DialogContext = createContext<(dialog: Dialog) => void>(() => {});
@@ -70,7 +70,7 @@ export function useClerk() {
 /** Only the preview's test login uses this, and the demo switches that off. */
 export const useSignIn = () => ({ isLoaded: false, signIn: undefined, setActive: undefined });
 
-type ButtonProps = { children?: ReactNode; mode?: 'modal' | 'redirect'; forceRedirectUrl?: string };
+type ButtonProps = { children?: ReactNode; mode?: 'modal' | 'redirect'; forceRedirectUrl?: string; signUpForceRedirectUrl?: string };
 
 function Opens({ children, label, dialog }: { children?: ReactNode; label: string; dialog: NonNullable<Dialog> }) {
   const open = useContext(DialogContext);
@@ -85,10 +85,10 @@ function Opens({ children, label, dialog }: { children?: ReactNode; label: strin
 }
 
 export const SignUpButton = ({ children, forceRedirectUrl }: ButtonProps) => (
-  <Opens label="Sign up" dialog={{ mode: 'sign-up', to: forceRedirectUrl }}>{children}</Opens>
+  <Opens label="Sign up" dialog={{ mode: 'sign-up', afterSignUp: forceRedirectUrl }}>{children}</Opens>
 );
-export const SignInButton = ({ children, forceRedirectUrl }: ButtonProps) => (
-  <Opens label="Sign in" dialog={{ mode: 'sign-in', to: forceRedirectUrl }}>{children}</Opens>
+export const SignInButton = ({ children, forceRedirectUrl, signUpForceRedirectUrl }: ButtonProps) => (
+  <Opens label="Sign in" dialog={{ mode: 'sign-in', to: forceRedirectUrl, afterSignUp: signUpForceRedirectUrl }}>{children}</Opens>
 );
 
 export function UserButton(_props: Record<string, unknown>) {

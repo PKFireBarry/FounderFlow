@@ -193,7 +193,11 @@ export default function TrialPage() {
                                     )}
                                 </button>
                             ) : (
-                                <SignInButton mode="modal" forceRedirectUrl={`/trial/${token}`}>
+                                <SignInButton
+                                    mode="modal"
+                                    forceRedirectUrl={`/trial/${token}`}
+                                    signUpForceRedirectUrl={`/trial/${token}`}
+                                >
                                     <button className="btn-primary rounded-xl px-8! py-4! text-base font-bold transition-all hover:scale-[1.02]">
                                         Sign Up & Start Your {durationDays}-Day Free Trial
                                     </button>
