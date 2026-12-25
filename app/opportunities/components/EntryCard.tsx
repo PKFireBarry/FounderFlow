@@ -226,6 +226,7 @@ export default function EntryCard({
                 <button
                   type="button"
                   data-tour="tour-save-button"
+                  aria-pressed={isSaved}
                   onClick={(e) => { e.stopPropagation(); onSave(savePayload(founder)); }}
                   className="card-action"
                   style={{ background: isSaved ? "rgba(180,151,214,.15)" : "rgba(255,255,255,.1)", border: `1px solid ${isSaved ? "rgba(180,151,214,.3)" : "rgba(255,255,255,.15)"}`, color: isSaved ? "var(--wisteria)" : "#fff" }}

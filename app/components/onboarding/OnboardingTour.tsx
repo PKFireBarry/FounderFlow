@@ -400,7 +400,8 @@ export default function OnboardingTour({ onFinish }: Props) {
 
     if (current.id === 'save-button') {
       const saveBtn = document.querySelector<HTMLElement>('[data-tour="tour-save-button"]');
-      saveBtn?.click();
+      // Save is a toggle: pressing it on a founder who's already saved would remove them.
+      if (saveBtn?.getAttribute('aria-pressed') !== 'true') saveBtn?.click();
       await new Promise(r => setTimeout(r, 900));
     }
 

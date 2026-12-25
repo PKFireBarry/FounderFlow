@@ -23,9 +23,11 @@ const planFeatures: PlanFeature[] = [
 
 export default function BillingPage() {
   const { isSignedIn, isLoaded } = useUser();
-  const { isPaid, plan, expiresAt, isTrial, trialDaysRemaining, refresh } = useSubscription();
+  const { isPaid, plan, expiresAt, isTrial, trialDaysRemaining, refresh, loading: planLoading } = useSubscription();
   const [billingLoading, setBillingLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // Not known yet: say so, rather than call a paying customer free and offer them the upgrade.
+  const checking = planLoading && !isPaid;
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Handle URL parameters for success/cancel messages
@@ -260,7 +262,7 @@ export default function BillingPage() {
                       : 'bg-green-500/20 text-green-400 border border-green-500/30'
                     : 'bg-neutral-500/20 text-neutral-400 border border-neutral-500/30'
                     }`}>
-                    {isPaid ? (isTrial ? 'Pro Trial' : 'Pro Plan') : 'Free Plan'}
+                    {checking ? 'Checking your plan…' : isPaid ? (isTrial ? 'Pro Trial' : 'Pro Plan') : 'Free Plan'}
                   </span>
                   {isPaid && !isTrial && (
                     <span className="text-sm text-[#ccceda]">
@@ -299,23 +301,23 @@ export default function BillingPage() {
               <div className="flex flex-col justify-center rounded-xl border border-white/10 bg-[#141522] p-4 sm:p-5">
                 <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">Status</div>
                 <div className="text-lg text-white font-semibold">
-                  {isPaid ? (isTrial ? 'Trial Active' : 'Active') : 'Free Tier'}
+                  {checking ? '…' : isPaid ? (isTrial ? 'Trial Active' : 'Active') : 'Free Tier'}
                 </div>
               </div>
 
               <div className="flex flex-col justify-center rounded-xl border border-white/10 bg-[#141522] p-4 sm:p-5">
                 <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">
-                  {isPaid ? (isTrial ? 'Trial Ends' : 'Renewal Date') : 'Upgrade Available'}
+                  {checking ? 'Renewal Date' : isPaid ? (isTrial ? 'Trial Ends' : 'Renewal Date') : 'Upgrade Available'}
                 </div>
                 <div className="text-lg text-white font-semibold">
-                  {isPaid ? formatDate(expiresAt) : 'Unlock all features'}
+                  {checking ? '…' : isPaid ? formatDate(expiresAt) : 'Unlock all features'}
                 </div>
               </div>
 
               <div className="flex flex-col justify-center rounded-xl border border-white/10 bg-[#141522] p-4 sm:p-5">
                 <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">Plan</div>
                 <div className="text-lg text-white font-semibold">
-                  {isPaid ? (isTrial ? 'Pro Trial' : `${planName} Plan`) : 'Free Plan'}
+                  {checking ? '…' : isPaid ? (isTrial ? 'Pro Trial' : `${planName} Plan`) : 'Free Plan'}
                 </div>
               </div>
             </div>
@@ -391,7 +393,7 @@ export default function BillingPage() {
                   : 'btn-ghost hover:bg-white/10 disabled:opacity-50'
                   }`}
               >
-                {!isPaid ? 'Current Plan' : (billingLoading ? 'Loading...' : 'Manage Subscription')}
+                {checking ? '…' : !isPaid ? 'Current Plan' : (billingLoading ? 'Loading...' : 'Manage Subscription')}
               </button>
             </div>
 
@@ -455,13 +457,13 @@ export default function BillingPage() {
 
               <button
                 onClick={handleSubscribe}
-                disabled={billingLoading || isPaid}
+                disabled={billingLoading || isPaid || checking}
                 className={`w-full rounded-lg px-4 py-3 text-sm font-semibold mt-6 ${isPaid
                   ? 'border border-white/10 bg-white/5 text-neutral-400 cursor-not-allowed'
                   : 'btn-primary'
                   }`}
               >
-                {billingLoading ? 'Loading...' : isPaid ? 'Current Plan' : 'Upgrade to Pro'}
+                {checking ? '…' : billingLoading ? 'Loading...' : isPaid ? 'Current Plan' : 'Upgrade to Pro'}
               </button>
             </div>
           </div>

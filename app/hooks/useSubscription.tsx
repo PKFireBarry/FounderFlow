@@ -47,6 +47,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const checkSubscription = async () => {
+    // Still finding out who this is: stay loading, so nobody is shown as free by mistake.
+    if (isSignedIn === undefined) return;
     if (!isSignedIn || !user?.id) {
       setSubscription({ isPaid: false, plan: null, expiresAt: null, isTrial: false, trialDaysRemaining: null, onboardingStatus: null });
       setLoading(false);
