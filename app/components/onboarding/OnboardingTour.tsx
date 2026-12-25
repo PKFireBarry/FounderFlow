@@ -419,6 +419,11 @@ export default function OnboardingTour({ onFinish }: Props) {
       await new Promise(r => setTimeout(r, 300));
     }
 
+    if (target.id === 'entry-card' || target.id === 'save-button') {
+      window.dispatchEvent(new CustomEvent('onboarding:show-cards'));
+      await new Promise(r => setTimeout(r, 300));
+    }
+
     if (target.id === 'resume-upload') {
       window.dispatchEvent(new CustomEvent('onboarding:switch-tab', { detail: { tab: 'context' } }));
       await new Promise(r => setTimeout(r, 600));

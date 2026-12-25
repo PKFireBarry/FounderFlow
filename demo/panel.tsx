@@ -6,7 +6,8 @@ import type { CSSProperties, ReactNode } from 'react';
 export function DemoCard({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
     <div style={{ width: 360, maxWidth: '100%', padding: 24, borderRadius: 16, background: '#fff', color: '#16171d', boxShadow: '0 20px 60px rgba(0,0,0,.5)' }}>
-      <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#16171d' }}>{title}</h1>
+      {/* Not an h1: the site's own heading styles would paint it white on white. */}
+      <p role="heading" aria-level={1} style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#16171d' }}>{title}</p>
       <p style={{ margin: '6px 0 18px', fontSize: 14, lineHeight: 1.45, color: '#565867' }}>{note}</p>
       <div style={{ display: 'grid', gap: 10 }}>{children}</div>
     </div>
