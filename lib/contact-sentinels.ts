@@ -14,11 +14,13 @@ export function isLockedContact(linkedinUrl?: string | null, emailHref?: string 
 
 // A saved contact is a copy of a listing. One saved while the listing was still
 // locked holds the placeholders, so swap in the listing's real values, and drop
-// the placeholder where the listing no longer has a value.
+// the placeholder where the listing no longer has a value. With maySee, only the
+// values it accepts are filled in, and every other placeholder stays.
 export function fillLockedFields(
   saved: Record<string, unknown>,
   entry: Record<string, unknown>,
   links: { linkedinUrl: string | null; emailHref: string | null },
+  maySee?: (value: string) => boolean,
 ): Record<string, unknown> {
   const filled = { ...saved };
   for (const [key, value] of Object.entries(saved)) {
@@ -27,7 +29,9 @@ export function fillLockedFields(
       key === 'linkedinurl' ? links.linkedinUrl
       : key === 'email' ? links.emailHref?.replace(/^mailto:/i, '')
       : entry[key];
-    if (typeof real === 'string' && real && !isLockedContact(real, real)) filled[key] = real;
+    const usable = typeof real === 'string' && real !== '' && !isLockedContact(real, real);
+    if (maySee && !(usable && maySee(real))) continue;
+    if (usable) filled[key] = real;
     else delete filled[key];
   }
   return filled;
