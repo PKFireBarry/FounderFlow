@@ -77,6 +77,7 @@ const ROUTES = [
   ['/api/onboarding/status', 'app/api/onboarding/status/route.ts'],
   ['/api/trial/auto-activate', 'app/api/trial/auto-activate/route.ts'],
   ['/api/trial/claim', 'app/api/trial/claim/route.ts'],
+  ['/api/trial/validate', 'app/api/trial/validate/route.ts'],
   ['/api/stripe/webhooks', 'app/api/stripe/webhooks/route.ts'],
   ['/api/stripe/create-checkout-session', 'app/api/stripe/create-checkout-session/route.ts'],
   ['/api/stripe/create-portal-session', 'app/api/stripe/create-portal-session/route.ts'],
@@ -224,6 +225,21 @@ test('free: outreach is refused, and a trial link gives Pro', async () => {
   assert.equal((await post('/api/trial/claim', { token: 'demo-trial-link' })).success, true);
   assert.ok((await directory()).every(isOpen));
   assert.equal((await post('/api/trial/claim', { token: 'demo-trial-link' })).status, 409, 'one use only');
+});
+
+test('a trial link replaces the automatic trial, but is not spent on someone with Pro', async () => {
+  await as('new');
+  await post('/api/trial/auto-activate');
+  await post('/api/onboarding/status', { status: 'completed' });
+  assert.equal((await post('/api/trial/claim', { token: 'demo-trial-link' })).success, true);
+  const days = ((await plan()).expiresAt.toMillis() - Date.now()) / 86_400_000;
+  assert.ok(days > 29 && days <= 30, `${days} days`);
+  assert.equal((await plan()).onboardingStatus, 'completed', 'the tour stays finished');
+
+  await as('pro');
+  const refused = await post('/api/trial/claim', { token: 'demo-trial-link' });
+  assert.equal(refused.code, 'already_active');
+  assert.equal((await (await send('/api/trial/validate?token=demo-trial-link')).json()).valid, true, 'the link is still good');
 });
 
 test('Pro: write a message, save it to the board, and see the writer fail cleanly', async () => {

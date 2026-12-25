@@ -84,8 +84,9 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           onboardingStatus,
         });
       } else {
-        // No subscription document — auto-activate 7-day trial
-        if (!autoActivatingRef.current) {
+        // No subscription document — auto-activate 7-day trial. Not on a trial
+        // link's own page: that link is about to give them its longer trial.
+        if (!autoActivatingRef.current && !window.location.pathname.startsWith('/trial/')) {
           autoActivatingRef.current = true;
           try {
             const resp = await fetch('/api/trial/auto-activate', { method: 'POST' });

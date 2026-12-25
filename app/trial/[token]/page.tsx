@@ -6,7 +6,7 @@ import { useUser, SignInButton } from '@clerk/nextjs';
 import Image from 'next/image';
 import Navigation from '../../components/Navigation';
 
-type TokenStatus = 'loading' | 'valid' | 'expired' | 'redeemed' | 'invalid' | 'error';
+type TokenStatus = 'loading' | 'valid' | 'expired' | 'redeemed' | 'active' | 'invalid' | 'error';
 
 export default function TrialPage() {
     const params = useParams();
@@ -29,12 +29,13 @@ export default function TrialPage() {
                 const data = await res.json();
 
                 if (res.ok && data.valid) {
-                    setTokenStatus('valid');
+                    // The claim may already have answered with something final.
+                    setTokenStatus((now) => (now === 'loading' ? 'valid' : now));
                     setDurationDays(data.durationDays || 30);
                 } else if (res.status === 410) {
                     setTokenStatus('expired');
                 } else if (res.status === 409) {
-                    setTokenStatus('redeemed');
+                    setTokenStatus((now) => (now === 'active' ? now : 'redeemed'));
                 } else {
                     setTokenStatus('invalid');
                 }
@@ -78,6 +79,7 @@ export default function TrialPage() {
                 setErrorMessage(data.error || 'Failed to activate trial');
                 // Map server errors to token status for proper UI display
                 if (res.status === 410) setTokenStatus('expired');
+                else if (data.code === 'already_active') setTokenStatus('active');
                 else if (res.status === 409) setTokenStatus('redeemed');
                 else if (res.status === 404) setTokenStatus('invalid');
             }
@@ -208,6 +210,19 @@ export default function TrialPage() {
                                 </div>
                             )}
                         </div>
+                    </div>
+                )}
+
+                {/* Already on Pro: the link stays unused */}
+                {tokenStatus === 'active' && !claimed && (
+                    <div className="flex flex-col items-center text-center animate-fade-in-up">
+                        <h1 className="text-2xl font-bold text-white mb-3">You already have Pro</h1>
+                        <p className="text-[#ccceda] mb-8 max-w-md">
+                            Your account already has Pro access, so this trial link wasn&apos;t used.
+                        </p>
+                        <a href="/dashboard" className="btn-primary rounded-lg px-6 py-3 text-sm font-semibold inline-block">
+                            Go to your dashboard
+                        </a>
                     </div>
                 )}
 
