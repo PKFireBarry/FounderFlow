@@ -154,9 +154,14 @@ export default function Dashboard() {
   const [selectedJobForOutreach, setSelectedJobForOutreach] = useState<SavedJob | null>(null);
   const [showOutreachModal, setShowOutreachModal] = useState(false);
   const [jobToDelete, setJobToDelete] = useState<SavedJob | null>(null);
-  const [detailsJob, setDetailsJob] = useState<SavedJob | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  // Looked up by id, so the open window fills in once the contact is revealed.
+  const detailsJob = savedJobs.find(j => j.id === detailsId) ?? null;
+  // Free accounts only: how many of today's 3 reveals are left. The server does the counting.
+  const [revealQuota, setRevealQuota] = useState<{ limit: number; remaining: number; resetsAt: number | null } | null>(null);
+  const [revealingId, setRevealingId] = useState<string | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
-  const { ToastContainer } = useToast();
+  const { ToastContainer, error: showError } = useToast();
   const [, setUserProfile] = useState<UserProfile | null>(null);
   const { isPaid, loading: planLoading } = useSubscription();
 
@@ -170,46 +175,61 @@ export default function Dashboard() {
     return ts.toMillis();
   };
 
+  const loadSavedJobs = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const q = query(
+        collection(clientDb, "saved_jobs"),
+        where("userId", "==", user.id)
+      );
+      const snapshot = await getDocs(q);
+      setSavedJobs(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as SavedJob[]);
+    } catch (error) {
+      console.error("Error loading saved jobs:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id]);
+
   useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn || !user?.id) {
       setLoading(false);
       return;
     }
-
-    const loadSavedJobs = async () => {
-      try {
-        const q = query(
-          collection(clientDb, "saved_jobs"),
-          where("userId", "==", user.id)
-        );
-        const snapshot = await getDocs(q);
-
-        const jobs = snapshot.docs.map(doc => {
-          const data = doc.data();
-          console.log("🔍 Loading document:", {
-            docId: doc.id,
-            company: data.company,
-            jobId: data.jobId,
-            userId: data.userId,
-            savedAt: data.savedAt?.toDate?.() || data.savedAt
-          });
-          return {
-            id: doc.id,
-            ...data
-          };
-        }) as SavedJob[];
-        console.log("📋 Total loaded saved jobs:", jobs.length);
-        setSavedJobs(jobs);
-      } catch (error) {
-        console.error("Error loading saved jobs:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     loadSavedJobs();
-  }, [isLoaded, isSignedIn, user?.id]);
+  }, [isLoaded, isSignedIn, user?.id, loadSavedJobs]);
+
+  const loadRevealQuota = useCallback(async () => {
+    try {
+      const res = await fetch('/api/reveals');
+      if (res.ok) setRevealQuota((await res.json()).quota ?? null);
+    } catch { /* the details still open, with the upgrade as the only way in */ }
+  }, []);
+
+  useEffect(() => {
+    if (isSignedIn && !planLoading && !isPaid) loadRevealQuota();
+  }, [isSignedIn, planLoading, isPaid, loadRevealQuota]);
+
+  // Spends one of today's reveals on a saved contact, the same way the directory
+  // does. The list is read again because one founder can have several listings
+  // saved, and they all open together.
+  const revealContact = async (job: SavedJob) => {
+    setRevealingId(job.id);
+    try {
+      const res = await fetch(`/api/opportunities/${encodeURIComponent(job.jobId)}/reveal`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (data?.quota) setRevealQuota(data.quota);
+      if (res.ok) await loadSavedJobs();
+      else if (res.status === 404) showError("This listing is no longer in the directory, so its contact can't be revealed. No reveal was used.");
+      // Out of reveals: the open window already switches to saying so.
+      else if (!data?.quota) showError("That didn't work. Please try again.");
+    } catch {
+      showError("That didn't work. Please try again.");
+    } finally {
+      setRevealingId(null);
+    }
+  };
 
   // Onboarding: switch to context tab via URL param or custom event
   useEffect(() => {
@@ -577,11 +597,12 @@ export default function Dashboard() {
                   }
                 };
 
-                // Outreach is Pro only, so on a free account a contact it can see
-                // opens its details, and a locked one still offers the upgrade.
+                // Outreach is Pro only, so on a free account the card opens the
+                // contact's details, where a locked one can be revealed.
                 const openCard = () => {
-                  if (!isPaid && !isLockedContact(founder.linkedinUrl, founder.emailHref)) setDetailsJob(job);
-                  else openOutreach();
+                  if (isPaid) return openOutreach();
+                  if (isLockedContact(founder.linkedinUrl, founder.emailHref)) loadRevealQuota();
+                  setDetailsId(job.id);
                 };
 
                 return (
@@ -751,18 +772,24 @@ export default function Dashboard() {
       )}
 
       {/* Contact details, for free accounts */}
-      {detailsJob && (
-        <FounderDetailModal
-          founderData={toFounder(detailsJob)}
-          onClose={() => setDetailsJob(null)}
-          onSave={() => {
-            setJobToDelete(detailsJob);
-            setDetailsJob(null);
-          }}
-          isSaved
-          anonFreePreview
-        />
-      )}
+      {detailsJob && (() => {
+        const founder = toFounder(detailsJob);
+        return (
+          <FounderDetailModal
+            founderData={founder}
+            onClose={() => setDetailsId(null)}
+            onSave={() => {
+              setJobToDelete(detailsJob);
+              setDetailsId(null);
+            }}
+            isSaved
+            anonFreePreview
+            freeReveal={revealQuota && isLockedContact(founder.linkedinUrl, founder.emailHref)
+              ? { ...revealQuota, busy: revealingId === detailsJob.id, onReveal: () => revealContact(detailsJob) }
+              : null}
+          />
+        );
+      })()}
 
       <ToastContainer />
 

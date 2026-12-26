@@ -104,6 +104,41 @@ test('a card moved on the board stops being asked about, for every stage', async
   }
 });
 
+// The board has one card per channel, so a founder can be at different stages on each.
+const both = (emailStage) => world({ records: [
+  sent('mail', { stage: emailStage }),
+  sent('li', { messageType: 'linkedin', createdAt: new Date(START + DAY), updatedAt: new Date(START + DAY), last_interaction_date: new Date(START + DAY) }),
+] });
+
+test('answering about LinkedIn does not pull an email card back from a later stage', async () => {
+  const w = both('interviewing');
+  w.later(6);
+  const s = await w.open();
+  assert.equal(s.getState().notifications[0].messageType, 'linkedin');
+  await s.answer(s.getState().notifications[0].id, 'responded');
+  assert.equal(w.records.get('li').stage, 'responded');
+  assert.equal(w.records.get('mail').stage, 'interviewing');
+  w.later(30);
+  assert.deepEqual(names(await w.open()), []);
+});
+
+test('a reply noted on the email card also stops the LinkedIn reminder', async () => {
+  const w = both('sent');
+  w.later(6);
+  const s = await w.open();
+  assert.equal(names(s).length, 1);
+  Object.assign(w.records.get('mail'), { stage: 'responded', updatedAt: new Date(w.time) });
+  await s.refresh();
+  assert.deepEqual(names(s), []);
+
+  // Writing again after that reply is a new wait.
+  w.later(1);
+  const at = new Date(w.time);
+  w.records.set('li2', sent('li2', { messageType: 'linkedin', createdAt: at, updatedAt: at, last_interaction_date: at }));
+  w.later(3.1);
+  assert.deepEqual(names(await w.open()), ['Acme']);
+});
+
 test('a card moved back to Sent gets a full new wait', async () => {
   const w = world({ records: [sent('a')] });
   w.later(20);

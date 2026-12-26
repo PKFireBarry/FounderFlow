@@ -68,6 +68,7 @@ const ROUTES = [
   ['/api/me/:collection/:id', 'app/api/me/[collection]/[id]/route.ts'],
   ['/api/me/:collection', 'app/api/me/[collection]/route.ts'],
   ['/api/opportunities/:id/reveal', 'app/api/opportunities/[id]/reveal/route.ts'],
+  ['/api/reveals', 'app/api/reveals/route.ts'],
   ['/api/opportunities', 'app/api/opportunities/route.ts'],
   ['/api/companies/:slug/save-all', 'app/api/companies/[slug]/save-all/route.ts'],
   ['/api/generate-outreach', 'app/api/generate-outreach/route.ts'],
@@ -217,6 +218,42 @@ test('free dashboard: revealed contacts open, the founder\'s other listings too,
     assert.equal(now[job].linkedinurl, real.linkedinurl, job);
   }
   assert.equal(isOpen(now.demoListing007), false, 'never revealed');
+});
+
+const allowance = async () => (await (await send('/api/reveals')).json()).quota;
+
+test('free dashboard: a saved contact can be revealed there, within the same three a day', async () => {
+  await as('free');
+  const saved = async (job) => (await mine('saved_jobs')).map((d) => d.data()).find((d) => d.jobId === job);
+  assert.deepEqual(await allowance(), { limit: 3, remaining: 3, resetsAt: null });
+  assert.equal((await allowance()).remaining, 3, 'looking spends nothing');
+
+  assert.equal(isOpen(await saved('demoListing007')), false);
+  assert.equal((await post('/api/opportunities/demoListing007/reveal')).status, 200);
+  assert.equal(isOpen(await saved('demoListing007')), true);
+  assert.equal((await allowance()).remaining, 2);
+
+  await post('/api/opportunities/demoListing002/reveal'); // the directory shares the allowance
+  await post('/api/opportunities/demoListing003/reveal');
+  assert.equal((await allowance()).remaining, 0);
+  assert.equal((await post('/api/opportunities/demoListing001/reveal')).status, 403);
+  assert.equal(isOpen(await saved('demoListing001')), false, 'over the limit, it stays locked');
+  assert.ok((await allowance()).resetsAt > Date.now());
+  await skip(1);
+  assert.equal((await allowance()).remaining, 3);
+});
+
+test('a saved listing that has left the directory uses no reveal', async () => {
+  await as('free');
+  assert.equal((await post('/api/opportunities/goneListing/reveal')).status, 404);
+  assert.equal((await allowance()).remaining, 3);
+});
+
+test('the reveal allowance: refused signed out, and none needed on Pro', async () => {
+  await as('visitor');
+  assert.equal((await send('/api/reveals')).status, 401);
+  await as('pro');
+  assert.equal(await allowance(), null);
 });
 
 test('free: outreach is refused, and a trial link gives Pro', async () => {

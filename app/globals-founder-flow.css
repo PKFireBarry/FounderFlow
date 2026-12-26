@@ -1554,6 +1554,7 @@ select:disabled {
 }
 .outreach-board .kanban-board.columns-5 { grid-template-columns: repeat(5, minmax(195px, 1fr)) !important; }
 .outreach-board .kanban-board.columns-6 { grid-template-columns: repeat(6, minmax(180px, 1fr)) !important; }
+.outreach-board .kanban-board.columns-7 { grid-template-columns: repeat(7, minmax(180px, 1fr)) !important; }
 .outreach-board .kanban-col > div:last-child { padding: 8px !important; }
 .outreach-board .kanban-card,
 .kanban-card.board-card-stacked { width: 100% !important; max-width: 100% !important; }

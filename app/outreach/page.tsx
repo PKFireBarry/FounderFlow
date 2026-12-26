@@ -11,6 +11,7 @@ import { useSubscription } from '../hooks/useSubscription';
 import PaywallModal from '../components/PaywallModal';
 import { isValidActionableUrl } from '../../lib/url-validation';
 import { openOutreachChannel } from '../../lib/followups';
+import { columnsFor, groupIntoCards } from '../../lib/outreach-board';
 
 interface OutreachRecord {
   id: string;
@@ -28,10 +29,6 @@ interface OutreachRecord {
   updatedAt: any;
   notes?: string;
 }
-
-// Stage definitions matching the design
-const EMAIL_STAGES = ["sent", "responded", "in_talks", "interviewing", "rejected"];
-const LINKEDIN_STAGES = ["sent", "responded", "connected", "ghosted"];
 
 // Display names for stages
 const STAGE_DISPLAY_NAMES: Record<string, string> = {
@@ -84,44 +81,6 @@ const getPreview = (message: string): string => {
   const body = (message || '').replace(/^\s*Subject:.*(\r?\n)+/i, '').trim();
   return body.length > 100 ? body.slice(0, 97) + '...' : body;
 };
-
-const groupOutreachByFounder = (records: any[]): any[] => {
-  const grouped = new Map<string, any[]>();
-
-  // Group records by founder name + company combination
-  records.forEach(record => {
-    const key = `${record.name}-${record.company}`;
-    if (!grouped.has(key)) {
-      grouped.set(key, []);
-    }
-    grouped.get(key)!.push(record);
-  });
-
-  // For each group, return only the most recent record but include all records in history
-  const result: any[] = [];
-  grouped.forEach((groupRecords) => {
-    // Sort by creation date (most recent first)
-    groupRecords.sort((a, b) => {
-      const dateA = a.createdAt?.toDate?.() || new Date(a.createdAt);
-      const dateB = b.createdAt?.toDate?.() || new Date(b.createdAt);
-      return dateB.getTime() - dateA.getTime();
-    });
-
-    const mostRecent = groupRecords[0];
-    // Add all records as history and count
-    const groupedRecord = {
-      ...mostRecent,
-      outreachHistory: groupRecords,
-      outreachCount: groupRecords.length
-    };
-
-    result.push(groupedRecord);
-  });
-
-  return result;
-};
-
-
 
 export default function OutreachBoard() {
   const { isSignedIn, isLoaded, user } = useUser();
@@ -180,9 +139,8 @@ export default function OutreachBoard() {
         outreachRecords.push(record);
       });
 
-      // Group records by founder and keep only the most recent one for display
-      const groupedRecords = groupOutreachByFounder(outreachRecords);
-      setRecords(groupedRecords);
+      // One card per founder and channel, showing the newest message
+      setRecords(groupIntoCards(outreachRecords));
     } catch (err) {
       console.error('Error fetching outreach data:', err);
       error('Failed to load outreach data');
@@ -241,7 +199,7 @@ export default function OutreachBoard() {
 
   const updateStageInFirebase = async (recordId: string, newStage: string, allRecordIds: string[] = []) => {
     try {
-      // If we have multiple records for the same founder, update all of them
+      // If the card stands for several messages, update all of them
       const idsToUpdate = allRecordIds.length > 0 ? allRecordIds : [recordId];
 
       const updatePromises = idsToUpdate.map(async (id) => {
@@ -275,7 +233,7 @@ export default function OutreachBoard() {
     target.style.boxShadow = '0 25px 50px -12px rgba(0, 0, 0, 0.25)';
 
     // Add visual feedback to valid drop zones with animation
-    const validStages = item.channel === 'email' ? EMAIL_STAGES : LINKEDIN_STAGES;
+    const validStages = stagesFor(item.channel);
     validStages.forEach(stage => {
       if (stage !== item.stage) {
         const dropZone = document.querySelector(`[data-stage="${stage}"][data-channel="${item.channel}"] > div:last-child`);
@@ -356,7 +314,7 @@ export default function OutreachBoard() {
     if (item.stage === newStage) return;
     setUpdating(true);
     try {
-      // Get all record IDs for this founder (if grouped)
+      // Every message behind this card
       const allRecordIds = item.outreachHistory
         ? item.outreachHistory.map((record: any) => record.id)
         : [item.id];
@@ -408,11 +366,7 @@ export default function OutreachBoard() {
     return colorMap[stage] || 'bg-[#a6a7b4]';
   };
 
-  // Email conversations can be marked ghosted by a follow-up reminder; show that column when one is.
-  const stagesFor = (channel: string) => {
-    if (channel !== 'email') return LINKEDIN_STAGES;
-    return records.some(r => r.channel === 'email' && r.stage === 'ghosted') ? [...EMAIL_STAGES, 'ghosted'] : EMAIL_STAGES;
-  };
+  const stagesFor = (channel: string) => columnsFor(channel, records);
 
   const countByStage = (channel: string) => {
     const stages = stagesFor(channel);
@@ -443,10 +397,10 @@ export default function OutreachBoard() {
   };
 
   const handleDeleteRecord = async (record: any) => {
-    // A card stands for every message to that founder, so they all go. Deleting
-    // only the newest would bring the card back with the one before it.
+    // A card stands for every message to that founder on this channel, so they all
+    // go. Deleting only the newest would bring the card back with the one before it.
     const ids: string[] = record.outreachHistory?.map((r: any) => r.id) ?? [record.id];
-    const what = ids.length > 1 ? `all ${ids.length} messages to ${record.name || record.company}` : 'this outreach record';
+    const what = ids.length > 1 ? `all ${ids.length} ${record.channel === 'email' ? 'emails' : 'LinkedIn messages'} to ${record.name || record.company}` : 'this outreach record';
     if (!window.confirm(`Are you sure you want to delete ${what}? This action cannot be undone.`)) {
       return;
     }
@@ -477,7 +431,7 @@ export default function OutreachBoard() {
   };
 
   const stageOptions = (channel: string) =>
-    channel === 'email' ? [...EMAIL_STAGES, 'ghosted'] : LINKEDIN_STAGES;
+    [...new Set([...stagesFor(channel), 'ghosted'])];
 
   const renderCard = (record: any, stacked = false) => (
                       <article

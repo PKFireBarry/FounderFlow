@@ -6,9 +6,11 @@
 //
 // How it works:
 // - One reminder per conversation, not per message. A conversation is every
-//   outreach record for the same founder and company, which is also how the
-//   outreach board groups its cards. Its stage is the newest record's stage.
-// - Only conversations still in "sent" are asked about.
+//   outreach record for the same founder and company, by email and on LinkedIn.
+//   Its stage is the newest record's stage.
+// - Only conversations still in "sent" are asked about. The outreach board has a
+//   separate card for each channel, so a reply noted on the other channel's card
+//   since the last message counts too.
 // - Every answer is saved on the outreach records themselves, so it holds after
 //   a reload and in other tabs and on other devices.
 // - "No response yet" (or closing a reminder) starts a new wait. It is asked
@@ -101,6 +103,18 @@ export function groupConversations(records: FollowupRecord[]): Map<string, Follo
   return groups;
 }
 
+const REPLIED = ['responded', 'in_talks', 'interviewing', 'connected', 'rejected'];
+
+// They answered the last message on another channel: its card was moved to a
+// stage that means a reply after that message was sent.
+function repliedElsewhere(records: FollowupRecord[]): boolean {
+  const [newest, ...older] = records;
+  const sentAt = latest([newest.createdAt, newest.last_interaction_date]) ?? 0;
+  return older.some(
+    (r) => r.messageType !== newest.messageType && REPLIED.includes(r.stage ?? '') && (toMillis(r.updatedAt) ?? 0) > sentAt
+  );
+}
+
 // The reminder that is due now for one conversation, or null.
 export function reminderFor(
   key: string,
@@ -109,7 +123,7 @@ export function reminderFor(
   now: number
 ): Reminder | null {
   const newest = records[0];
-  if (!newest || newest.stage !== 'sent') return null;
+  if (!newest || newest.stage !== 'sent' || repliedElsewhere(records)) return null;
 
   // When the current wait began: the last message, follow-up or card move.
   const waitingSince = latest(
@@ -179,7 +193,7 @@ export function dueReminders(records: FollowupRecord[], settings: FollowupSettin
   return due.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
 }
 
-// What an answer writes to each record of the conversation.
+// What an answer writes to a record of the conversation.
 export function fieldsForAnswer(answer: FollowupAnswer, timestamp: unknown): Record<string, unknown> {
   const saved = { reminder_answer: answer, reminder_answered_at: timestamp };
   if (answer === 'responded' || answer === 'ghosted') {
@@ -311,12 +325,17 @@ export function createFollowupStore({
       const writes: Promise<void>[] = [];
       for (const id of wanted) {
         const group = groups.get(id);
-        if (!group || group[0].stage !== 'sent') continue;
+        if (!group || group[0].stage !== 'sent' || repliedElsewhere(group)) continue;
         const onlyWaits = answer === 'no_response' || answer === 'keep_waiting' || answer === 'dismissed';
         if (onlyWaits && !reminderFor(id, group, state.settings, time)) continue;
         const fields = fieldsForAnswer(answer, db.timestamp());
-        // Every message in the conversation, as the board does when a card moves.
-        writes.push(...group.map((record) => db.updateRecord(record.id, fields)));
+        const { reminder_answer, reminder_answered_at } = fields;
+        // Every message in the conversation, except that a card on the other
+        // channel that is already past "sent" stays in the stage it has reached.
+        writes.push(...group.map((record) => {
+          const keepsStage = 'stage' in fields && record.messageType !== group[0].messageType && record.stage !== 'sent';
+          return db.updateRecord(record.id, keepsStage ? { reminder_answer, reminder_answered_at } : fields);
+        }));
       }
       const results = await Promise.allSettled(writes);
       const failed = results.find((r) => r.status === 'rejected');
